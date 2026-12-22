@@ -123,9 +123,9 @@ function ajustarTrazo() {
   const rv = r.getBoundingClientRect(), cb = caja.getBoundingClientRect();
   if (!rv.width) return;
   const fs = parseFloat(getComputedStyle(t).fontSize);
-  const W = Math.max(96, fs * 1.9), Hh = W * 386 / 700;
-  // el rabito (el de la L de Lucía en Great Vibes) nace en el pie de la última vocal: su punto de salida está al 51,6 % del ancho
-  let left = rv.left + rv.width * 0.92 - cb.left - W * 0.516;
+  const W = Math.max(96, fs * 1.9), Hh = W * 450 / 700;
+  // el rabito (el de la L de Lucía en Great Vibes) nace en el pie de la última vocal: su punto de salida está al 56,2 % del ancho
+  let left = rv.left + rv.width * 0.92 - cb.left - W * 0.562;
   if (left < -4) left = -4;
   img.style.width = W + 'px';
   img.style.left = left + 'px';
@@ -134,7 +134,7 @@ function ajustarTrazo() {
   t.appendChild(sonda);
   const base = sonda.getBoundingClientRect().bottom; // línea base real del texto
   sonda.remove();
-  img.style.top = (base - cb.top - fs * 0.17) + 'px';    // el rabito arranca justo en la línea base, sin tapar las letras
+  img.style.top = (base - cb.top - fs * 0.10) + 'px';    // el rabito arranca justo en la línea base, sin tapar las letras
   caja.style.paddingBottom = Math.max(14, Hh + (base - rv.bottom) - fs * 0.02) + 'px';
 }
 window.addEventListener('resize', () => { if (actual === 'inicio') ajustarTrazo(); });
