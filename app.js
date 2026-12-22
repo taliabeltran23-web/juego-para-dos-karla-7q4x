@@ -112,20 +112,25 @@ $('#b-nombre').addEventListener('click', async () => {
 /* ================= Inicio ================= */
 // El trazo nace de la última vocal del nombre, como el rabito de la L de Lucía en Great Vibes, y se abre hacia la izquierda
 function ajustarTrazo() {
-  const t = $('#t-nombre'), svg = $('#b-nombre .trazo'), caja = $('#b-nombre');
-  if (!t.firstChild || !svg) return;
+  const t = $('#t-nombre'), img = $('#b-nombre .trazo'), caja = $('#b-nombre');
+  if (!t.firstChild || !img) return;
   const txt = t.textContent;
   let k = -1;
   for (let i = txt.length - 1; i >= 0; i--) { if (/[aeiouáéíóúüAEIOUÁÉÍÓÚÜ]/.test(txt[i])) { k = i; break; } }
   if (k < 0) k = txt.length - 1;
   const r = document.createRange();
   r.setStart(t.firstChild, k); r.setEnd(t.firstChild, k + 1);
-  const rv = r.getBoundingClientRect(), cb = caja.getBoundingClientRect(), tb = t.getBoundingClientRect();
+  const rv = r.getBoundingClientRect(), cb = caja.getBoundingClientRect();
   if (!rv.width) return;
-  const xFin = rv.left + rv.width * 0.62 - cb.left;   // donde sale el trazo: el pie de la vocal
-  const xIni = tb.left - cb.left;
-  svg.style.left = xIni + 'px';
-  svg.style.width = Math.max(40, xFin - xIni) + 'px';
+  const fs = parseFloat(getComputedStyle(t).fontSize);
+  const W = Math.max(96, fs * 1.9), Hh = W * 386 / 700;
+  // el rabito (el de la L de Lucía en Great Vibes) nace en el pie de la última vocal: su punto de salida está al 51,6 % del ancho
+  let left = rv.left + rv.width * 0.92 - cb.left - W * 0.516;
+  if (left < -4) left = -4;
+  img.style.width = W + 'px';
+  img.style.left = left + 'px';
+  img.style.top = (rv.bottom - cb.top - fs * 0.30) + 'px';
+  caja.style.paddingBottom = Math.max(14, Hh - fs * 0.1) + 'px';
 }
 window.addEventListener('resize', () => { if (actual === 'inicio') ajustarTrazo(); });
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (actual === 'inicio') ajustarTrazo(); });
