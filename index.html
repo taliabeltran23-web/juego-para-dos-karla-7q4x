@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#800020">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Juego para dos">
+<meta name="robots" content="noindex,nofollow">
+<title>Juego para dos</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<!-- BIENVENIDOS -->
+<section id="s-bienvenida" class="pantalla activa" aria-label="Bienvenida">
+  <div class="bv-marco">
+    <svg class="bv-gema" viewBox="-32 -32 64 64" aria-hidden="true"><use href="#gema"/></svg>
+    <h1 class="bv-titulo">BIENVENIDOS</h1>
+    <svg class="bv-gema peq" viewBox="-32 -32 64 64" aria-hidden="true"><use href="#gema"/></svg>
+  </div>
+  <p class="bv-toca">toca para entrar</p>
+</section>
+
+<!-- Apodo (primera vez) -->
+<section id="s-apodo" class="pantalla marfil" aria-label="Tu nombre">
+  <div class="centro">
+    <svg class="gema-sola" viewBox="-32 -32 64 64" aria-hidden="true"><use href="#gema"/></svg>
+    <h2 class="titulo-script">¿Cómo quieres llamarte?</h2>
+    <p class="suave">Ese nombre aparecerá en tu pantalla. Lo puedes cambiar cuando quieras.</p>
+    <input id="in-apodo" class="campo" type="text" maxlength="18" placeholder="Tu nombre de usuaria" autocomplete="off" enterkeyhint="done">
+    <button id="b-apodo" class="boton borgona" disabled>Entrar</button>
+  </div>
+</section>
+
+<!-- Inicio -->
+<section id="s-inicio" class="pantalla marfil" aria-label="Inicio">
+  <header class="cabecera">
+    <button id="b-nombre" class="nombre" aria-label="Cambiar mi nombre">
+      <span id="t-nombre" class="nombre-texto"></span>
+      <svg class="trazo" viewBox="0 0 220 26" preserveAspectRatio="none" aria-hidden="true"><path d="M3 17 C 40 24 120 22 216 5 C 140 17 70 19 3 17 Z"/></svg>
+    </button>
+    <button id="b-mini" class="mini" aria-label="Mi carta">
+      <span class="mini-vacio" id="mini-vacio"><svg viewBox="-32 -32 64 64" aria-hidden="true"><use href="#gema"/></svg></span>
+      <img id="mini-img" alt="" hidden>
+    </button>
+  </header>
+
+  <div class="inicio-cuerpo">
+    <p id="t-estado" class="suave centrado"></p>
+    <button id="b-baraja" class="boton grande borgona"><span class="cand" aria-hidden="true"></span>Baraja de cartas</button>
+    <button id="b-invitar" class="boton grande dorado"><span class="cand" aria-hidden="true"></span>Enviar invitación</button>
+    <button id="b-reiniciar" class="boton texto" hidden>Reiniciar</button>
+    <button id="b-tuto" class="boton texto">¿Cómo se juega?</button>
+  </div>
+  <p class="pie">Juego para dos</p>
+</section>
+
+<!-- Baraja -->
+<section id="s-baraja" class="pantalla marfil" aria-label="Baraja de cartas">
+  <button class="atras" data-ir="inicio" aria-label="Volver">‹</button>
+  <h2 class="titulo-script">Baraja de cartas</h2>
+  <div class="modos" role="tablist">
+    <button id="m-manual" class="modo activo" role="tab">Escojo yo</button>
+    <button id="m-barajar" class="modo" role="tab">Barajar</button>
+  </div>
+
+  <div id="v-manual" class="vista-modo">
+    <p class="suave centrado">Toca una carta. Ninguna se ve completa: eso es parte del juego.</p>
+    <div id="mazo" class="mazo" aria-label="Mazo"></div>
+  </div>
+
+  <div id="v-barajar" class="vista-modo" hidden>
+    <p class="suave centrado">Barajo las cartas y el azar escoge una por ti.</p>
+    <div id="escena-baraje" class="escena-baraje" aria-label="Baraja barajándose"></div>
+    <button id="b-barajar" class="boton borgona">Barajar</button>
+  </div>
+</section>
+
+<!-- Carta escogida -->
+<section id="s-carta" class="pantalla marfil" aria-label="Tu carta">
+  <button class="atras" data-ir="inicio" aria-label="Volver">‹</button>
+  <h2 class="titulo-script" id="t-carta">Tu carta</h2>
+  <div class="escena-carta">
+    <div id="carta-flip" class="carta-flip">
+      <div class="cara frente"><img id="img-patron" alt="Carátula de la carta"></div>
+      <div class="cara dorso">
+        <img id="img-resp" alt="Instrucciones de la carta">
+        <img id="img-velo" class="velo" alt="">
+        <canvas id="chispas" class="chispas"></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="acciones-carta">
+    <p id="pista" class="pista" hidden>Toca la carta para ampliar y leer mejor.</p>
+    <button id="b-revelar" class="boton dorado grande">Revelar instrucciones</button>
+    <button id="b-ver-caratula" class="boton texto">Volver a ver la carátula</button>
+    <button id="b-ocultar" class="boton texto" hidden>Ocultar</button>
+    <button id="b-volver-inicio" class="boton borgona">Volver al inicio</button>
+  </div>
+</section>
+
+<!-- Invitación -->
+<section id="s-invitacion" class="pantalla marfil" aria-label="Enviar invitación">
+  <button class="atras" data-ir="inicio" aria-label="Volver">‹</button>
+  <h2 class="titulo-script">Enviar invitación</h2>
+  <div class="inv-cuerpo">
+    <div class="inv-previa">
+      <div class="inv-mini-caja"><img id="inv-mini" alt=""></div>
+      <div class="inv-form">
+        <label>Lugar<input id="f-lugar" class="campo" type="text" maxlength="60" placeholder="¿Dónde?" autocomplete="off"></label>
+        <label>Fecha<input id="f-fecha" class="campo" type="date"></label>
+        <label>Hora<input id="f-hora" class="campo" type="time"></label>
+      </div>
+    </div>
+    <div class="mensaje" id="inv-mensaje" aria-live="polite"></div>
+    <p class="suave centrado chico">Se abrirá el menú de tu celular. Allí tú eliges WhatsApp o correo y a quién se lo envías. Nada sale solo.</p>
+    <button id="b-whatsapp" class="boton borgona grande" disabled>Enviar por WhatsApp</button>
+    <button id="b-correo" class="boton dorado grande" disabled>Enviar por correo</button>
+    <button id="b-guardar" class="boton texto" disabled>Guardar el video en mi celular</button>
+    <p id="inv-aviso" class="aviso" role="status"></p>
+  </div>
+</section>
+
+<!-- Visor de instrucciones -->
+<div id="visor" class="visor" hidden>
+  <button id="visor-x" class="visor-x" aria-label="Cerrar">×</button>
+  <div class="visor-scroll"><img id="visor-img" alt="Instrucciones ampliadas"></div>
+</div>
+
+<!-- Modales -->
+<div id="modal" class="modal" hidden>
+  <div class="modal-caja" role="dialog" aria-modal="true" aria-labelledby="modal-t">
+    <h3 id="modal-t" class="titulo-script"></h3>
+    <p id="modal-p" class="suave"></p>
+    <input id="modal-in" class="campo" type="text" maxlength="18" hidden autocomplete="off">
+    <div class="fila">
+      <button id="modal-no" class="boton texto">Cancelar</button>
+      <button id="modal-si" class="boton borgona">Aceptar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Gema (diamante) reutilizable -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <g id="gema">
+      <circle r="27" fill="#800020"/>
+      <path d="M0-27 19.1-19.1 27 0 19.1 19.1 0 27-19.1 19.1-27 0-19.1-19.1Z M0-27 0-13.5 13.5-13.5 19.1-19.1 M27 0 13.5 0 13.5 13.5 19.1 19.1 M0 27 0 13.5-13.5 13.5-19.1 19.1 M-27 0-13.5 0-13.5-13.5-19.1-19.1 M0-13.5 13.5 0 0 13.5-13.5 0Z" fill="none" stroke="#FFF7E7" stroke-width="2.1" stroke-linejoin="round"/>
+    </g>
+  </defs>
+</svg>
+
+<div id="tuto" class="tuto" hidden>
+  <div class="tuto-foco" id="tuto-foco"></div>
+  <div class="tuto-caja">
+    <p id="tuto-texto"></p>
+    <div class="tuto-fila"><button id="tuto-saltar" class="boton texto">Saltar</button><button id="tuto-sig" class="boton dorado">Siguiente</button></div>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
