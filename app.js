@@ -129,8 +129,13 @@ function ajustarTrazo() {
   if (left < -4) left = -4;
   img.style.width = W + 'px';
   img.style.left = left + 'px';
-  img.style.top = (rv.bottom - cb.top - fs * 0.41) + 'px';
-  caja.style.paddingBottom = Math.max(14, Hh - fs * 0.1) + 'px';
+  const sonda = document.createElement('span');
+  sonda.style.cssText = 'display:inline-block;width:0;height:0';
+  t.appendChild(sonda);
+  const base = sonda.getBoundingClientRect().bottom; // línea base real del texto
+  sonda.remove();
+  img.style.top = (base - cb.top - 3) + 'px';    // el rabito arranca justo en la línea base, sin tapar las letras
+  caja.style.paddingBottom = Math.max(14, Hh + (base - rv.bottom) - fs * 0.02) + 'px';
 }
 window.addEventListener('resize', () => { if (actual === 'inicio') ajustarTrazo(); });
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (actual === 'inicio') ajustarTrazo(); });
