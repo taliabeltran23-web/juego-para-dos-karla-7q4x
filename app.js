@@ -535,8 +535,8 @@ function pasoTuto() {
     Object.assign(foco.style, { display: 'block', left: r.left - 6 + 'px', top: r.top - 6 + 'px', width: r.width + 12 + 'px', height: r.height + 12 + 'px' });
   } else foco.style.display = 'none';
 }
-function iniciarTuto() { ir('inicio'); tutoI = 0; $('#tuto').hidden = false; pasoTuto(); }
-function cerrarTuto() { $('#tuto').hidden = true; if (tutoAudio) tutoAudio.pause(); E.tutoVisto = true; guardar(); }
+function iniciarTuto() { ir('inicio'); tutoI = 0; document.body.classList.add('en-tuto'); $('#tuto').hidden = false; pasoTuto(); }
+function cerrarTuto() { document.body.classList.remove('en-tuto'); $('#tuto').hidden = true; if (tutoAudio) tutoAudio.pause(); E.tutoVisto = true; guardar(); }
 $('#tuto-sig').addEventListener('click', () => { if (tutoI >= PASOS.length - 1) return cerrarTuto(); tutoI++; pasoTuto(); });
 $('#tuto-saltar').addEventListener('click', cerrarTuto);
 $('#b-tuto').addEventListener('click', iniciarTuto);
