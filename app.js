@@ -110,8 +110,28 @@ $('#b-nombre').addEventListener('click', async () => {
 });
 
 /* ================= Inicio ================= */
+// El trazo nace de la última vocal del nombre, como el rabito de la L de Lucía en Great Vibes, y se abre hacia la izquierda
+function ajustarTrazo() {
+  const t = $('#t-nombre'), svg = $('#b-nombre .trazo'), caja = $('#b-nombre');
+  if (!t.firstChild || !svg) return;
+  const txt = t.textContent;
+  let k = -1;
+  for (let i = txt.length - 1; i >= 0; i--) { if (/[aeiouáéíóúüAEIOUÁÉÍÓÚÜ]/.test(txt[i])) { k = i; break; } }
+  if (k < 0) k = txt.length - 1;
+  const r = document.createRange();
+  r.setStart(t.firstChild, k); r.setEnd(t.firstChild, k + 1);
+  const rv = r.getBoundingClientRect(), cb = caja.getBoundingClientRect(), tb = t.getBoundingClientRect();
+  if (!rv.width) return;
+  const xFin = rv.left + rv.width * 0.62 - cb.left;   // donde sale el trazo: el pie de la vocal
+  const xIni = tb.left - cb.left;
+  svg.style.left = xIni + 'px';
+  svg.style.width = Math.max(40, xFin - xIni) + 'px';
+}
+window.addEventListener('resize', () => { if (actual === 'inicio') ajustarTrazo(); });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (actual === 'inicio') ajustarTrazo(); });
 function pintarInicio() {
   $('#t-nombre').textContent = E.nick;
+  ajustarTrazo();
   const c = carta();
   const mini = $('#mini-img');
   if (c) {
