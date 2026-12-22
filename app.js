@@ -134,7 +134,7 @@ function ajustarTrazo() {
   t.appendChild(sonda);
   const base = sonda.getBoundingClientRect().bottom; // línea base real del texto
   sonda.remove();
-  img.style.top = (base - cb.top - 3) + 'px';    // el rabito arranca justo en la línea base, sin tapar las letras
+  img.style.top = (base - cb.top - fs * 0.17) + 'px';    // el rabito arranca justo en la línea base, sin tapar las letras
   caja.style.paddingBottom = Math.max(14, Hh + (base - rv.bottom) - fs * 0.02) + 'px';
 }
 window.addEventListener('resize', () => { if (actual === 'inicio') ajustarTrazo(); });
