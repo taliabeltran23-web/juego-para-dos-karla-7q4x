@@ -111,8 +111,8 @@ $('#b-nombre').addEventListener('click', async () => {
 
 /* ================= Inicio ================= */
 // El trazo nace de la última vocal del nombre, como el rabito de la L de Lucía en Great Vibes, y se abre hacia la izquierda
-function ajustarTrazo() {
-  const t = $('#t-nombre'), img = $('#b-nombre .trazo'), caja = $('#b-nombre');
+function ajustarTrazo(caja = $('#b-nombre')) {
+  const t = caja.querySelector('.nombre-texto'), img = caja.querySelector('.trazo');
   if (!t.firstChild || !img) return;
   const txt = t.textContent;
   let k = -1;
@@ -137,6 +137,7 @@ function ajustarTrazo() {
   img.style.top = (base - cb.top - fs * 0.10) + 'px';    // el rabito arranca justo en la línea base, sin tapar las letras
   caja.style.paddingBottom = Math.max(14, Hh + (base - rv.bottom) - fs * 0.02) + 'px';
 }
+window.ajustarTrazoEn = ajustarTrazo;
 window.addEventListener('resize', () => { if (actual === 'inicio') ajustarTrazo(); });
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (actual === 'inicio') ajustarTrazo(); });
 function pintarInicio() {
