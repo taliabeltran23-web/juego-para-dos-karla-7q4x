@@ -129,7 +129,7 @@ function ajustarTrazo() {
   if (left < -4) left = -4;
   img.style.width = W + 'px';
   img.style.left = left + 'px';
-  img.style.top = (rv.bottom - cb.top - fs * 0.30) + 'px';
+  img.style.top = (rv.bottom - cb.top - fs * 0.41) + 'px';
   caja.style.paddingBottom = Math.max(14, Hh - fs * 0.1) + 'px';
 }
 window.addEventListener('resize', () => { if (actual === 'inicio') ajustarTrazo(); });
