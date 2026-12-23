@@ -28,6 +28,7 @@ const SND = {
   elegir: Object.assign(new Audio('assets/audio/elegir.mp3'), { volume: 0.75, preload: 'auto' }),
   jackpot: Object.assign(new Audio('assets/audio/jackpot.mp3'), { volume: 0.7, preload: 'auto' }),
   barajar: Object.assign(new Audio('assets/audio/barajar.mp3'), { volume: 0.8, preload: 'auto' }),
+  caida: Object.assign(new Audio('assets/audio/caida.mp3'), { volume: 0.85, preload: 'auto' }),
   ruleta: Object.assign(new Audio('assets/audio/ruleta.mp3'), { volume: 0.8, preload: 'auto' }),
 };
 let sonidoListo = false;
@@ -338,8 +339,9 @@ const sua2 = (u) => sua(cl(u));
 function verCirculo(n, cw, H, Hs, disp) {
   const R = 0.92, sc = Math.min(1, (disp - 16) / (2 * R * H), (Hs - 8) / (2 * R * H));
   const Y = -0.42 * H, ang = (s) => -165 + (330 * s) / (n - 1);
-  const pose = (i, t, P, en) => {
-    const s = n - 1 - i, q = sua2(P * 1.55 - (s / (n - 1)) * 0.55);
+  const FLYC = 0.6, dep = Array.from({ length: n }, (_, s) => tiempoDeProg(((s + 0.15) / n) * 0.96));
+  const pose = (i, t) => { // cada carta hace UN movimiento suave y continuo hasta su lugar, sin vaivenes
+    const s = n - 1 - i, q = sua(cl((t - dep[s]) / FLYC));
     return TF(0, lerp(-i * 1.6, Y, q), ang(s) * q, lerp(1, sc, q), lerp(1, sc, q));
   };
   return { origen: '50% 92%', pose, fin: (s) => TF(0, Y, ang(s), sc, sc), ini: (i) => TF(0, -i * 1.6, 0, 1, 1) };
@@ -461,6 +463,7 @@ async function barajeoInicial() {
   if (!hojas) return;
   esc.style.transition = 'opacity .25s'; esc.style.opacity = '0';
   cont.querySelectorAll('.naipe').forEach((n, i) => { n.style.transitionDelay = i * 70 + 'ms'; });
+  sonar('caida');
   cont.classList.remove('barajando');
   setTimeout(() => { esc.remove(); cont.querySelectorAll('.naipe').forEach((n) => { n.style.transitionDelay = ''; }); }, 700);
 }
