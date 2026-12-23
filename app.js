@@ -592,7 +592,7 @@ async function crearEnlaceServicio() {
   if (enlaceListo && enlaceListo.k === k) return enlaceListo.p;
   const p = fetch(SERVICIO + '/crear', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ c: E.card, l: E.lugar.trim(), f: E.fecha, h: E.hora }) })
     .then((r) => { if (!r.ok) throw new Error('crear'); return r.json(); })
-    .then((d) => new URL('ver.html', location.href).href + '#' + d.id);
+    .then((d) => SERVICIO + '/i/' + d.id);
   enlaceListo = { k, p };
   p.catch(() => { if (enlaceListo && enlaceListo.p === p) enlaceListo = null; });
   return p;
@@ -645,7 +645,9 @@ const VOZ = {
   '08a': 'Toca Enviar.',
   '08b': 'Se abre el menú del celular. Elige WhatsApp.',
   '08c': 'Recorre tus contactos, y busca a esa persona especial.',
-  '08d': 'Se envía el mensaje con un enlace. Tu pareja lo abre, y el video se reproduce en una página web, una sola vez, en el aparato donde lo abra. Tú decides a quién.',
+  '08d': 'Se envía el mensaje con un enlace. Tú decides a quién.',
+  '08f': 'Tu pareja toca el enlace, y se abre una página web. Al tocar Abrir, se reproduce el video del sobre.',
+  '08g': 'Y si alguien toca ese mismo enlace otra vez, ya no se abre. Se ve una sola vez.',
   '08e': 'Todo esto es una simulación. No se mandó nada.',
   '09a': 'Si prefieres el correo, toca Enviar otra vez, y en el menú elige Correo.',
   '09b': 'Escribe la dirección de tu pareja.',
@@ -735,9 +737,13 @@ const FK_HOJA = `<div class="fk-velo"></div><div class="fk-hoja"><div class="fk-
 const FK_CONTACTOS = ['Mamá 🌷', 'Camila (trabajo)', 'Papá', 'Sofi', 'Dr. Ruiz', 'Vecina Marta', 'Tío Pepe', 'Pareja ❤️', 'Yoga martes'];
 const fkContactos = () => `<div class="fk-tel"><div class="fk-barra wa">←&nbsp; Enviar a…</div><div class="fk-caja-lista"><div class="fk-lista">${
   FK_CONTACTOS.map((n, i) => `<div class="fk-fila"${n.startsWith('Pareja') ? ' data-par' : ''}><b style="background:hsl(${i * 47},45%,62%)">${n[0]}</b><span>${n}</span><em></em></div>`).join('')}</div></div></div>`;
-const fkChat = (txt) => `<div class="fk-tel"><div class="fk-barra wa">←&nbsp; <b class="fk-av">P</b> Pareja ❤️</div><div class="fk-chat"><div class="fk-burbuja"><video class="fk-video" src="assets/video/tutorial.mp4" muted autoplay loop playsinline></video><p>${txt}</p><small>20:12 <u>✓✓</u></small></div></div><div class="fk-entrada"><span>Mensaje</span><button class="fk-enviar wa">➤</button></div></div>`;
+const FALSO_ENLACE = 'invitacion.ejemplo/k7Qx9…';   // enlace de mentira para el tutorial: no es una dirección real
+const fkLink = (txt) => aHtml(txt).replace(FALSO_ENLACE, `<span class="fk-link">${FALSO_ENLACE}</span>`);
+const fkChat = (txt) => `<div class="fk-tel"><div class="fk-barra wa">←&nbsp; <b class="fk-av">P</b> Pareja ❤️</div><div class="fk-chat"><div class="fk-burbuja"><p>${txt}</p><small>20:12 <u>✓✓</u></small></div></div><div class="fk-entrada"><span>Mensaje</span><button class="fk-enviar wa">➤</button></div></div>`;
 const fkCorreo = (txt) => `<div class="fk-tel"><div class="fk-barra co">✕&nbsp; Mensaje nuevo <button class="fk-enviar co">Enviar</button></div><div class="fk-campo"><label>Para</label><span class="fk-para"></span></div><div class="fk-campo"><label>Asunto</label><span class="fk-asunto"></span></div><div class="fk-cuerpo">${txt}</div><div class="fk-ok">Mensaje enviado ✓</div></div>`;
+const fkWeb = (c) => `<div class="fk-tel"><div class="fk-url">🔒 ${FALSO_ENLACE}</div><div class="fk-pag">${c}</div></div>`;
 const aHtml = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])).replace(/\n/g, '<br>');
+const textoFalso = () => textoEnvio(FALSO_ENLACE);
 async function escenaWhatsapp(w, d) {
   const f = falsoMostrar(''); await w(300);
   toque($('#b-enviar')); await d('08a'); await w(300);
@@ -748,9 +754,27 @@ async function escenaWhatsapp(w, d) {
   lis.style.transform = `translateY(-${h * 4}px)`;
   await Promise.all([d('08c'), w(3100)]);
   const par = f.querySelector('[data-par]'); toque(par); await w(1100);
-  f.innerHTML = fkChat(aHtml(textoEnvio(enlaceInvitacion().replace(/(ver\.html#.{14}).*/, '$1…'))));
-  const envio = (async () => { await w(2600); toque(f.querySelector('.fk-enviar')); await w(500); f.querySelector('.fk-burbuja').classList.add('enviada'); })();
-  await Promise.all([d('08d'), envio]); await w(300);
+  f.innerHTML = fkChat(fkLink(textoFalso()));
+  const envio = (async () => { await w(2200); toque(f.querySelector('.fk-enviar')); await w(500); f.querySelector('.fk-burbuja').classList.add('enviada'); })();
+  await Promise.all([d('08d'), envio]); await w(500);
+  // lo que ve la pareja: toca el enlace, se abre la página, se reproduce el sobre (carta difuminada) y el enlace queda gastado
+  const chat = f.innerHTML;
+  toque(f.querySelector('.fk-link')); await w(900);
+  f.innerHTML = fkWeb(`<h2>Tienes una invitación</h2><p>Se ve una sola vez, en este aparato.</p><button class="fk-abrir">Abrir</button>`);
+  await d('08f');
+  toque(f.querySelector('.fk-abrir')); await w(900);
+  f.querySelector('.fk-pag').innerHTML = `<video class="fk-pvideo" src="assets/video/tutorial.mp4" playsinline></video>`;
+  const vid = f.querySelector('.fk-pvideo');
+  await new Promise((fin) => {   // la voz calla mientras suena el video
+    const t = setTimeout(fin, 12000); vid.onended = () => { clearTimeout(t); fin(); };
+    vid.play().catch(() => { vid.muted = true; vid.play().catch(fin); });
+  });
+  await w(200);
+  f.querySelector('.fk-pag').innerHTML = `<h2>Te espero</h2><p>📍 ${aHtml(E.lugar || 'Restaurante La Terraza')}<br>🕒 8:30 p. m.</p>`; await w(2200);
+  f.innerHTML = chat; await w(700);
+  toque(f.querySelector('.fk-link')); await w(900);
+  f.innerHTML = fkWeb(`<h2>Ya se abrió</h2><p>Esta invitación se ve una sola vez.</p>`);
+  await d('08g'); await w(400);
   await d('08e'); await w(600);
   falsoOcultar();
 }
@@ -759,7 +783,7 @@ async function escenaCorreo(w, d) {
   toque($('#b-enviar')); await w(700);
   f.innerHTML = FK_HOJA; await w(300); await d('09a');
   toque(f.querySelector('[data-a=co]')); await w(900);
-  f.innerHTML = fkCorreo(aHtml(textoEnvio(enlaceInvitacion().replace(/(ver\.html#.{14}).*/, '$1…')))); await w(400);
+  f.innerHTML = fkCorreo(fkLink(textoFalso())); await w(400);
   await Promise.all([d('09b'), (async () => { await w(300); await escribirFalso(f.querySelector('.fk-para'), 'pareja@correo.com', w, 90); await escribirFalso(f.querySelector('.fk-asunto'), 'Una invitación para ti', w, 50); })()]);
   await w(300); await d('09c');
   toque(f.querySelector('.fk-enviar')); await w(600); f.querySelector('.fk-ok').classList.add('ver');

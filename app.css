@@ -211,3 +211,11 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 /* el aro dorado del foco late para que se note qué botón se nombra */
 .tuto-foco { animation: aro 1s ease-in-out infinite; }
 @keyframes aro { 0%, 100% { box-shadow: 0 0 0 9999px rgba(30,0,10,.72), 0 0 0 3px #C9A24B; } 50% { box-shadow: 0 0 0 9999px rgba(30,0,10,.72), 0 0 0 10px rgba(201,162,75,.55); } }
+
+.fk-link { color: #1a73e8; text-decoration: underline; word-break: break-all; }
+.fk-url { background: #e8e8e8; margin: 0; padding: 14px 12px 10px; font-size: 13px; color: #333; text-align: center; border-bottom: 1px solid #ccc; }
+.fk-pag { position: absolute; inset: 41px 0 0 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 18px; text-align: center; color: #FFF7E7; background: radial-gradient(ellipse at 50% 40%, #5a0f26, #1c0510 75%); }
+.fk-pag h2 { font-family: 'Playball', cursive; font-weight: 400; font-size: 30px; margin: 0; }
+.fk-pag p { margin: 0; font-family: Georgia, serif; font-size: 16px; line-height: 1.6; color: #e8d9b8; }
+.fk-abrir { font-family: 'Playball', cursive; font-size: 22px; padding: 10px 30px; border: 0; border-radius: 30px; background: linear-gradient(180deg, #e3c26f, #C9A24B); color: #5E0017; }
+.fk-pvideo { width: 100%; max-height: 100%; border-radius: 14px; background: #000; }

@@ -30,9 +30,10 @@ video { width: 100%; max-width: 420px; max-height: 80vh; border-radius: 18px; ba
 <script>
 (function () {
   const SERVICIO = 'https://juego-solo-para-dos-invitaciones.servicio-un-solo-uso.workers.dev';   // igual que en app.js
+  const enServicio = location.origin === SERVICIO;
   const $ = (s) => document.querySelector(s);
   const ver = (id) => ['portada', 'video', 'fin', 'ya', 'mal'].forEach((x) => { $('#' + x).hidden = x !== id; });
-  const id = location.hash.slice(1);
+  const pm = location.pathname.match(/\/i\/([a-f0-9]{32})$/), id = pm ? pm[1] : location.hash.slice(1);
   if (SERVICIO && /^[a-f0-9]{32}$/.test(id)) return modoServicio(id);
   let d = null;
   try {
