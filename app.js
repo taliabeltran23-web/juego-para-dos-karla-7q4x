@@ -28,6 +28,7 @@ const SND = {
   elegir: Object.assign(new Audio('assets/audio/elegir.mp3'), { volume: 0.75, preload: 'auto' }),
   jackpot: Object.assign(new Audio('assets/audio/jackpot.mp3'), { volume: 0.7, preload: 'auto' }),
   barajar: Object.assign(new Audio('assets/audio/barajar.mp3'), { volume: 0.8, preload: 'auto' }),
+  ruleta: Object.assign(new Audio('assets/audio/ruleta.mp3'), { volume: 0.8, preload: 'auto' }),
 };
 let sonidoListo = false;
 function desbloquearSonido() {
@@ -310,7 +311,39 @@ const ESTILOS = [
     } },
 ];
 // Las tres barajadas del audio se hacen, cada una con un estilo distinto y en orden aleatorio; en los silencios las cartas no se mueven
+// Antes de barajar: sale el mazo, las cartas se muestran una tras otra en abanico (sonido de ruleta que va frenando), se quedan unos segundos y se vuelven a juntar
+function animaFija(el, a, b, dur, delay, ease) {
+  const an = el.animate([{ transform: a }, { transform: b }], { duration: dur, delay, easing: ease, fill: 'both' });
+  return an.finished.then(() => { el.style.transform = b; an.cancel(); }).catch(() => {});
+}
+async function abrirMazo(esc, g) {
+  const hojas = [...esc.children], n = hojas.length;
+  const W = esc.clientWidth || 340, cw = anchoHoja();
+  const esc_ = Math.min(0.62, (W * 0.8) / cw);
+  sonar('ruleta');
+  const T = 5400, SALIDA = 650;
+  const fanT = (i) => { const u = i / (n - 1) - 0.5; return `translate(${u * W * 0.78}px, ${Math.abs(u) * 36 - 6}px) rotate(${u * 46}deg) scale(${esc_})`; };
+  const pila = (i) => `translate(0px, ${-i * 1.6}px) rotate(0deg) scale(1)`;
+  hojas.forEach((c, i) => { c.style.zIndex = i; });
+  const trabajos = hojas.map((c, i) => {
+    const k = n - 1 - i; // la de arriba sale primero; el ritmo se va frenando como la ruleta
+    const delay = 250 + T * Math.pow(k / n, 1.55);
+    return animaFija(c, pila(i), fanT(i), SALIDA, delay, 'cubic-bezier(.2,.8,.3,1)');
+  });
+  await Promise.all(trabajos);
+  if (g !== genBaraje) return false;
+  await espera(1000);
+  if (g !== genBaraje) return false;
+  try { SND.ruleta.pause(); } catch (_) {}
+  sonar('whoosh');
+  await Promise.all(hojas.map((c, i) => animaFija(c, fanT(i), pila(i), 600, (n - 1 - i) * 25, 'cubic-bezier(.4,0,.2,1)')));
+  if (g !== genBaraje) return false;
+  hojas.forEach((c, i) => { c.style.zIndex = i * 4; c.style.transform = `translate(0, ${-i * 1.6}px) rotate(0deg)`; });
+  await espera(250);
+  return g === genBaraje;
+}
 async function correrBaraje(esc, g) {
+  if (!(await abrirMazo(esc, g))) return null;
   let hojas = [...esc.children];
   const n = hojas.length, cw = anchoHoja();
   const jt = Array.from({ length: n }, () => jit(6));
@@ -343,7 +376,7 @@ async function correrBaraje(esc, g) {
 }
 function cancelarBaraje() {
   genBaraje++; barajando = false;
-  try { SND.barajar.pause(); } catch (_) {}
+  try { SND.barajar.pause(); SND.ruleta.pause(); } catch (_) {}
 }
 function armarBaraje() {
   construirPila($('#escena-baraje'));
