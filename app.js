@@ -569,7 +569,7 @@ function pintarInvitacion() {
 function refrescarInvitacion() {
   $('#inv-mensaje').textContent = textoInvitacion();
   const ok = listoInvitacion();
-  ['#b-whatsapp', '#b-correo', '#b-guardar'].forEach((s) => { $(s).disabled = !ok; });
+  ['#b-enviar', '#b-guardar'].forEach((s) => { $(s).disabled = !ok; });
 }
 ['#f-lugar', '#f-fecha', '#f-hora'].forEach((s) => $(s).addEventListener('input', () => {
   E.lugar = $('#f-lugar').value; E.fecha = $('#f-fecha').value; E.hora = $('#f-hora').value; guardar(); refrescarInvitacion();
@@ -591,11 +591,11 @@ function archivoVideo() {
 }
 function marcarEnviada(tarde) {
   E.enviada = true; guardar();
-  ['#b-whatsapp', '#b-correo'].forEach((s) => { $(s).disabled = true; });
+  $('#b-enviar').disabled = true;
   aviso('Listo. Tú elegiste a quién se la enviaste. Solo se puede enviar una vez; para cambiar de carta, Reiniciar.');
   setTimeout(() => ir('inicio'), tarde ? 4500 : 2600);
 }
-async function compartir(canal) {
+async function compartir() {
   if (enTuto || !listoInvitacion()) return;
   const texto = textoInvitacion();
   const f = archivoVideo();
@@ -609,19 +609,11 @@ async function compartir(canal) {
     }
     return;
   }
-  // Sin menú de compartir con archivos (computador o navegador antiguo)
-  if (canal === 'whatsapp') {
-    window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank', 'noopener');
-    aviso('Se abrió WhatsApp con el mensaje. El video no se puede adjuntar desde aquí: guárdalo y adjúntalo tú.');
-    marcarEnviada(true);
-  } else {
-    location.href = 'mailto:?subject=' + encodeURIComponent('Una invitación para ti') + '&body=' + encodeURIComponent(texto);
-    aviso('Se abrió tu correo con el mensaje. El video no se puede adjuntar desde aquí: guárdalo y adjúntalo tú.');
-    marcarEnviada(true);
-  }
+  // Este aparato no puede adjuntar el video desde la aplicación (computador o navegador antiguo): se guarda el video y se explica
+  $('#b-guardar').click();
+  aviso('Aquí no se puede adjuntar el video directamente. Se guardó el video: adjúntalo tú en WhatsApp o en tu correo. Para escribir el mensaje, copia el texto de arriba.');
 }
-$('#b-whatsapp').addEventListener('click', () => compartir('whatsapp'));
-$('#b-correo').addEventListener('click', () => compartir('correo'));
+$('#b-enviar').addEventListener('click', compartir);
 $('#b-guardar').addEventListener('click', async () => {
   const f = archivoVideo() || (await precargarVideo(E.card), archivoVideo());
   if (!f) { aviso('El video no está disponible todavía.'); return; }
@@ -651,12 +643,12 @@ const VOZ = {
   '06a': 'Al volver al inicio, tu carta queda guardada en este recuadro. Tócala para volver a verla.',
   '07a': 'Ahora, Enviar invitación.',
   '07b': 'Escribe el lugar, la fecha y la hora. La aplicación prepara un video con un sobre que se abre.',
-  '08a': 'Toca Enviar por WhatsApp.',
+  '08a': 'Toca Enviar.',
   '08b': 'Se abre el menú del celular. Elige WhatsApp.',
   '08c': 'Recorre tus contactos, y busca a esa persona especial.',
   '08d': 'Se envía con el video del sobre, y con el lugar, la fecha y la hora. Tú decides a quién; nada sale solo.',
   '08e': 'Todo esto es una simulación. No se mandó nada.',
-  '09a': 'Si prefieres el correo, tócalo en el menú.',
+  '09a': 'Si prefieres el correo, toca Enviar otra vez, y en el menú elige Correo.',
   '09b': 'Escribe la dirección de tu pareja.',
   '09c': 'El video va adjunto, y el mensaje ya trae los datos. Toca Enviar.',
   '09d': 'Recuerda: es solo una demostración. Nada se manda de verdad.',
@@ -669,7 +661,7 @@ const PASOS = [
   { run: async (v, w, d) => { demo(); ir('inicio'); await w(450); foco($('#b-nombre')); await d('02a'); } },
   { run: async (v, w, d) => {
     demo(); ir('inicio'); await w(450); foco($('#b-baraja')); await d('03a'); await d('03c'); foco(null);
-    await tocar($('#b-baraja'), w); caja('abajo'); await w(7700);                                    // aquí suena el barajado: la voz calla
+    await tocar($('#b-baraja'), w); caja('abajo'); await w(1200); falsoMostrar(''); toque($('#m-manual')); await w(6500);                                    // aquí suena el barajado: la voz calla
     await d('03b');
     const nz = $$('#mazo .naipe')[3]; await tocar(nz.querySelector('.borde'), w);
   } },
@@ -687,7 +679,7 @@ const PASOS = [
   { run: async (v, w, d) => { demo(true); ir('inicio'); caja('abajo'); await w(450); foco($('#b-mini')); await d('06a'); } },
   { run: async (v, w, d) => {
     demo(true); ir('inicio'); caja('abajo'); await w(450); foco($('#b-invitar')); await d('07a'); foco(null);
-    ir('invitacion'); await w(600); await Promise.all([llenarInvitacion(w), d('07b')]);
+    await tocar($('#b-invitar'), w); await w(600); await Promise.all([llenarInvitacion(w), d('07b')]);
   } },
   { run: async (v, w, d) => { demo(true, true); ir('invitacion'); caja('abajo'); refrescarInvitacion(); await escenaWhatsapp(w, d); } },
   { run: async (v, w, d) => { demo(true, true); ir('invitacion'); caja('abajo'); refrescarInvitacion(); await escenaCorreo(w, d); } },
@@ -749,7 +741,7 @@ const fkCorreo = (txt) => `<div class="fk-tel"><div class="fk-barra co">✕&nbsp
 const aHtml = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])).replace(/\n/g, '<br>');
 async function escenaWhatsapp(w, d) {
   const f = falsoMostrar(''); await w(300);
-  toque($('#b-whatsapp')); await d('08a'); await w(300);
+  toque($('#b-enviar')); await d('08a'); await w(300);
   f.innerHTML = FK_HOJA; await w(300); await d('08b');
   toque(f.querySelector('[data-a=wa]')); await w(900);
   f.innerHTML = fkContactos(); await w(500);
@@ -765,7 +757,7 @@ async function escenaWhatsapp(w, d) {
 }
 async function escenaCorreo(w, d) {
   const f = falsoMostrar(''); await w(300);
-  toque($('#b-correo')); await w(700);
+  toque($('#b-enviar')); await w(700);
   f.innerHTML = FK_HOJA; await w(300); await d('09a');
   toque(f.querySelector('[data-a=co]')); await w(900);
   f.innerHTML = fkCorreo(aHtml(textoInvitacion())); await w(400);
