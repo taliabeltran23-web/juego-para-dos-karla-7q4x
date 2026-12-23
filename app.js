@@ -569,7 +569,8 @@ function refrescarInvitacion() {
   $('#inv-mensaje').textContent = textoInvitacion();
   const ok = listoInvitacion();
   $('#b-enviar').disabled = !ok;
-  if (ok && SERVICIO && !enTuto) crearEnlaceServicio().catch(() => {});   // se prepara con tiempo para que el menú de compartir abra al instante
+  clearTimeout(tPrepara);
+  if (ok && SERVICIO && !enTuto) tPrepara = setTimeout(() => crearEnlaceServicio().catch(() => {}), 900);   // se prepara con tiempo (sin crear uno por cada letra) para que el menú de compartir abra al instante
 }
 ['#f-lugar', '#f-fecha', '#f-hora'].forEach((s) => $(s).addEventListener('input', () => {
   E.lugar = $('#f-lugar').value; E.fecha = $('#f-fecha').value; E.hora = $('#f-hora').value; guardar(); refrescarInvitacion();
@@ -577,13 +578,14 @@ function refrescarInvitacion() {
 const aviso = (t) => { $('#inv-aviso').textContent = t; };
 function marcarEnviada(tarde) {
   E.enviada = true; guardar();
+  enlaceListo = null;   // ese enlace ya salió: el siguiente sobre que se genere será uno nuevo
   $('#b-enviar').disabled = true;
   aviso('Listo. Tú elegiste a quién se la enviaste. Solo se puede enviar una vez; para cambiar de carta, Reiniciar.');
   setTimeout(() => ir('inicio'), tarde ? 4500 : 2600);
 }
 // El video no se manda ni se puede descargar desde la aplicación: se envía un enlace a una página web (ver.html) donde se reproduce una sola vez
-const SERVICIO = '';   // dirección del servicio de un solo uso (servicio-un-solo-uso/); vacío = solo vale por aparato
-let enlaceListo = null;
+const SERVICIO = 'https://juego-solo-para-dos-invitaciones.servicio-un-solo-uso.workers.dev';   // dirección del servicio de un solo uso (servicio-un-solo-uso/); vacío = solo vale por aparato
+let enlaceListo = null, tPrepara = 0;
 function clavesDatos() { return JSON.stringify([E.card, E.lugar.trim(), E.fecha, E.hora]); }
 async function crearEnlaceServicio() {
   const k = clavesDatos();

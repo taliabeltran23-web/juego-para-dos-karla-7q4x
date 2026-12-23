@@ -29,7 +29,7 @@ video { width: 100%; max-width: 420px; max-height: 80vh; border-radius: 18px; ba
 </main>
 <script>
 (function () {
-  const SERVICIO = '';   // igual que en app.js
+  const SERVICIO = 'https://juego-solo-para-dos-invitaciones.servicio-un-solo-uso.workers.dev';   // igual que en app.js
   const $ = (s) => document.querySelector(s);
   const ver = (id) => ['portada', 'video', 'fin', 'ya', 'mal'].forEach((x) => { $('#' + x).hidden = x !== id; });
   const id = location.hash.slice(1);
