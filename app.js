@@ -792,7 +792,9 @@ function pasoTuto() {
   falsoOcultar(); foco(null); caja('abajo');
   tutoAudio.pause();
   $('#tuto-sig').textContent = tutoI === PASOS.length - 1 ? 'Listo' : 'Siguiente';
-  Promise.resolve().then(() => PASOS[tutoI].run(vivo, w, d)).catch((e) => { if (e !== 'x') console.error(e); });
+  $('#tuto-sig').classList.remove('listo');
+  // el botón solo palpita cuando el narrador y la demostración de este paso ya terminaron
+  Promise.resolve().then(() => PASOS[tutoI].run(vivo, w, d)).then(() => { if (vivo()) $('#tuto-sig').classList.add('listo'); }).catch((e) => { if (e !== 'x') console.error(e); });
 }
 function iniciarTuto() {
   if (enTuto) return;
@@ -807,7 +809,7 @@ function iniciarTuto() {
 function cerrarTuto() {
   tokTuto++; falsoOcultar(); foco(null); cancelarBaraje(); clearTimeout(tCaratula); limpiarChispas(); $('#visor').hidden = true;
   document.body.classList.remove('en-tuto'); $('#tuto').hidden = true;
-  tutoAudio.pause();
+  tutoAudio.pause(); $('#tuto-sig').classList.remove('listo');
   if (enTuto) { E = respaldoE; enTuto = false; }
   Object.entries(SND).forEach(([k, a]) => { a.volume = VOL0[k]; });
   videoBlob = null; videoDe = null;
