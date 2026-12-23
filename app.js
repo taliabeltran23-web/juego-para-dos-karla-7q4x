@@ -335,16 +335,17 @@ const envR = (t) => { const i = Math.max(0, Math.min(ENV_RULETA.length - 1, Math
 function tiempoDeProg(q) { let a = R_INI, b = R_FIN; for (let k = 0; k < 24; k++) { const m = (a + b) / 2; if (progR(m) < q) a = m; else b = m; } return (a + b) / 2; }
 const sua2 = (u) => sua(cl(u));
 
-// Versión 1: el abanico circular se abre como un resorte; cada carta gira desde la mano hacia su lugar siguiendo el volumen
-function verCirculo(n, cw, H, Hs, disp) {
-  const R = 0.92, sc = Math.min(1, (disp - 16) / (2 * R * H), (Hs - 8) / (2 * R * H));
-  const Y = -0.42 * H, ang = (s) => -165 + (330 * s) / (n - 1);
-  const FLYC = 0.6, dep = Array.from({ length: n }, (_, s) => tiempoDeProg(((s + 0.15) / n) * 0.96));
-  const pose = (i, t) => { // cada carta hace UN movimiento suave y continuo hasta su lugar, sin vaivenes
+// Versión 1: el mazo pasa a la izquierda de la pantalla y de ahí se abre un medio arco: cada carta gira desde el mazo hasta su lugar, una tras otra, a ritmo del sonido
+function verArco(n, cw, H, Hs, disp) {
+  const sc = Math.min(0.72, (Hs / 2 - 12) / (0.92 * H));
+  const px = -disp * 0.3, ty = -0.42 * H, FLYC = 0.62;
+  const ang = (s) => 6 + (s * 166) / (n - 1);
+  const dep = Array.from({ length: n }, (_, s) => tiempoDeProg(((s + 0.15) / n) * 0.96));
+  const pose = (i, t) => {
     const s = n - 1 - i, q = sua(cl((t - dep[s]) / FLYC));
-    return TF(0, lerp(-i * 1.6, Y, q), ang(s) * q, lerp(1, sc, q), lerp(1, sc, q));
+    return TF(px, ty - i * 1.6 * (1 - q), ang(s) * q, sc, sc);
   };
-  return { origen: '50% 92%', pose, fin: (s) => TF(0, Y, ang(s), sc, sc), ini: (i) => TF(0, -i * 1.6, 0, 1, 1) };
+  return { origen: '50% 92%', pre: true, pose, fin: (s) => TF(px, ty, ang(s), sc, sc), ini: (i) => TF(px, ty - i * 1.6, 0, sc, sc) };
 }
 // Versión 2: todas las cartas pasan de una mano a la otra en un chorro en arco; salen más seguido cuando el sonido es fuerte y más espaciadas cuando se apaga
 function verCascada(n, cw, H, Hs, disp) {
@@ -363,7 +364,7 @@ async function abrirMazo(esc, g) {
   const hojas = [...esc.children], n = hojas.length;
   const cw = anchoHoja(), H = (cw * 88) / 63;
   const disp = Math.min(window.innerWidth - 24, 400), Hs = esc.clientHeight || 380;
-  const dis = azar(2) === 0 ? verCirculo(n, cw, H, Hs, disp) : verCascada(n, cw, H, Hs, disp);
+  const dis = azar(2) === 0 ? verArco(n, cw, H, Hs, disp) : verCascada(n, cw, H, Hs, disp);
   const pila = (i) => TF(0, -i * 1.6, 0, 1, 1);
   hojas.forEach((c, i) => { c.style.transformOrigin = dis.origen; c.style.zIndex = 20 + (n - 1 - i); });
   if (dis.pre) {
@@ -463,8 +464,11 @@ async function barajeoInicial() {
   if (!hojas) return;
   esc.style.transition = 'opacity .25s'; esc.style.opacity = '0';
   cont.querySelectorAll('.naipe').forEach((n, i) => { n.style.transitionDelay = i * 70 + 'ms'; });
-  sonar('caida');
+  SND.caida.volume = 1; sonar('caida');
   cont.classList.remove('barajando');
+  cont.querySelectorAll('.naipe').forEach((n, i) => { // cada carta cae sobre la anterior al ritmo del sonido
+    n.animate([{ translate: '0 -80px', scale: '1.12', opacity: 0 }, { translate: '0 0', scale: '1', opacity: 1 }], { duration: 340, delay: i * 110, easing: 'cubic-bezier(.3,.8,.4,1)', fill: 'backwards' });
+  });
   setTimeout(() => { esc.remove(); cont.querySelectorAll('.naipe').forEach((n) => { n.style.transitionDelay = ''; }); }, 700);
 }
 
