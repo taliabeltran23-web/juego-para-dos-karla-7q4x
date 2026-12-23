@@ -272,75 +272,68 @@ function ponerH(c, idx, x, y, r, alto) {
   c.style.transform = `translate(${x}px, ${-idx * 1.6 + y}px) rotate(${r}deg)`;
   c.style.zIndex = Math.round(idx * 4) + (alto ? 200 : 0);
 }
-// Cada estilo: plan(n) -> posición final de cada carta; pose(c, i, p, cw, f, n, jt) -> coloca la carta i cuando el avance es p (0–1)
+// ---- Cómo suena el audio: cada toma es un RIFFLE continuo (cartas que se van soltando una a una, cada vez más densas) y termina de golpe.
+// Por eso en cada toma TODAS las cartas se mueven de una en una mientras suena, y solo se acomodan al final del sonido.
+const TOMAS_B = [[0.12, 1.36], [2.04, 3.06], [4.68, 6.64]];
+const ENV_SUAVE = ENV_BARAJE.map((_, i) => { let s = 0, k = 0; for (let d = -3; d <= 3; d++) { const v = ENV_BARAJE[i + d]; if (v !== undefined) { s += v; k++; } } return s / k; });
+const CUMB = (() => { const c = [0]; ENV_SUAVE.forEach((v) => c.push(c[c.length - 1] + Math.pow(v / 99, 0.5) + 0.02)); return c; })();
+function cumB(t) { const x = Math.max(0, Math.min(ENV_SUAVE.length, t / PASO_ENV)), i = Math.floor(x); return i >= ENV_SUAVE.length ? CUMB[ENV_SUAVE.length] : CUMB[i] + (CUMB[i + 1] - CUMB[i]) * (x - i); }
+const progB = (t, a, b) => cl((cumB(t) - cumB(a)) / (cumB(b) - cumB(a)));
+const win = (r, p, n, W) => sua((p * (n + W) - r) / W); // la carta de orden r se mueve cuando le toca; el avance p (0–1) lo da el volumen del audio
+function poner(c, idx, x, y, r, z) { c.style.transform = `translate(${x}px, ${-idx * 1.6 + y}px) rotate(${r}deg)`; c.style.zIndex = z; }
 const ESTILOS = [
-  { nombre: 'puente', // se parte en dos montones y se entrelazan carta con carta
+  { nombre: 'puente', // dos montones; las cartas caen una de cada lado, intercaladas, sobre el montón del centro
     plan: (n) => { const m = n / 2; return Array.from({ length: n }, (_, i) => (i < m ? 2 * i : 2 * (i - m) + 1)); },
-    pose(c, i, p, cw, f, n, jt) {
-      const m = n / 2, lado = i < m ? -1 : 1, pila = i < m ? i : i - m;
-      const s = sua(p / 0.3), u = sua(((p - 0.25) / 0.75) * 1.3 - (f[i] / n) * 0.3), sen = Math.sin(Math.PI * u);
-      ponerH(c, lerp(pila, f[i], u), lado * cw * 0.62 * s * (1 - u) + lado * cw * 0.12 * sen + jt[i] * s * (1 - u), -26 * sen, lado * 7 * s * (1 - u), sen > 0.1);
-    } },
-  { nombre: 'mano', // paquetes de arriba que pasan a otro montón (barajada de mano)
-    plan: (n) => {
-      const J = Math.ceil(n / 3), f = new Array(n), base = [];
-      let pos = 0; for (let j = 0; j < J; j++) { for (let k = 0; k < 3; k++) { const i = n - 1 - j * 3 - (2 - k); if (i >= 0) f[i] = pos++; } }
-      return f;
-    },
     pose(c, i, p, cw, f, n) {
-      const J = Math.ceil(n / 3), j = Math.floor((n - 1 - i) / 3), P = 0.85;
-      const w0 = (j / J) * P, w1 = ((j + 1) / J) * P, u = cl((p - w0) / (w1 - w0)), e = sua(u), sen = Math.sin(Math.PI * e);
-      const fin = sua((p - P) / (1 - P));
-      const x = lerp(0, cw * 0.55, e) * (u >= 1 ? 1 - fin : 1);
-      ponerH(c, lerp(i, f[i], e), x, -45 * sen, 9 * sen, sen > 0.05);
+      const m = n / 2, lado = i < m ? -1 : 1, j = i < m ? i : i - m, off = cw * 0.36;
+      const ab = sua(p / 0.1), pm = cl((p - 0.1) / 0.9), u = win(f[i], pm, n, 3), sen = Math.sin(Math.PI * u);
+      poner(c, lerp(j, f[i], u), lado * off * ab * (1 - u), -30 * sen, lado * 6 * ab * (1 - u), u > 0 && u < 1 ? 300 + f[i] : Math.round(lerp(j, f[i], u) * 4));
     } },
-  { nombre: 'corte', // la mitad de arriba se levanta, se va a un lado y se coloca debajo
-    plan: (n) => { const m = Math.floor(n / 2); return Array.from({ length: n }, (_, i) => (i >= m ? i - m : i + (n - m))); },
+  { nombre: 'chorro', // todas las cartas pasan, una a una y en arco, de un montón a otro (queda en orden inverso)
+    plan: (n) => Array.from({ length: n }, (_, i) => n - 1 - i),
     pose(c, i, p, cw, f, n) {
-      const m = Math.floor(n / 2), arriba = i >= m;
-      const A = sua(p / 0.4), B = sua((p - 0.4) / 0.4), idx = lerp(i, f[i], B);
-      if (arriba) ponerH(c, idx, lerp(cw * 0.75 * A, 0, B), lerp(-40 * A, 0, B), lerp(12 * A, 0, B), B < 0.6);
-      else ponerH(c, idx, 0, 0, 0, false);
+      const off = cw * 0.3, ab = sua(p / 0.08), ce = sua((p - 0.9) / 0.1), pm = cl((p - 0.08) / 0.82), u = win(f[i], pm, n, 2.5), sen = Math.sin(Math.PI * u);
+      const x = u <= 0 ? -off * ab : u >= 1 ? off * (1 - ce) : lerp(-off, off, u);
+      poner(c, lerp(i, f[i], u), x, -64 * sen, 18 * sen, u > 0 && u < 1 ? 300 + f[i] : Math.round(lerp(i, f[i], u) * 4));
     } },
-  { nombre: 'abanico', // se abren en arco y se recogen en otro orden
-    plan: (n) => mezclar(Array.from({ length: n }, (_, i) => i)),
+  { nombre: 'abajo', // las cartas de arriba se van deslizando, una a una, hacia debajo del mazo
+    plan: (n) => { const k = 10; return Array.from({ length: n }, (_, i) => (i >= n - k ? k - 1 - (n - 1 - i) : i + k)); },
     pose(c, i, p, cw, f, n) {
-      const u = i / (n - 1) - 0.5, A = sua(p / 0.5), B = sua(((p - 0.5) / 0.5) * 1.25 - (f[i] / n) * 0.25);
-      const fx = u * cw * 1.5, fy = Math.abs(u) * 40 - 10, fr = u * 62;
-      ponerH(c, lerp(i, f[i], B), lerp(lerp(0, fx, A), 0, B), lerp(lerp(0, fy, A), 0, B), lerp(lerp(0, fr, A), 0, B), p > 0.05 && p < 0.97);
+      const k = 10, r = n - 1 - i;
+      if (i < n - k) { let sub = 0; for (let q = 0; q < k; q++) sub += win(q, p, k, 3); const idx = i + sub; poner(c, idx, 0, 0, 0, Math.round(idx * 4)); return; }
+      const u = win(r, p, k, 3), s2 = Math.sin(Math.PI * u), idx = lerp(i, f[i], u);
+      poner(c, idx, cw * 0.55 * s2, -14 * s2, 8 * s2, u <= 0 ? i * 4 : u >= 1 ? f[i] * 4 : u > 0.5 ? 0 : 300 + r);
     } },
 ];
-// Las tres barajadas del audio se hacen, cada una con un estilo distinto y en orden aleatorio; en los silencios las cartas no se mueven
+// Las tres barajadas del audio, cada una con un estilo distinto en orden aleatorio; en los silencios las cartas quedan quietas
 async function correrBaraje(esc, g) {
   let hojas = [...esc.children];
   const n = hojas.length, cw = anchoHoja();
-  const jt = Array.from({ length: n }, () => jit(6));
   const estilos = mezclar(ESTILOS);
-  const tomas = TOMAS.map(([ini, fin], k) => ({ ini, fin, est: estilos[k % estilos.length] }));
-  let k = 0, plan = tomas[0].est.plan(n);
-  hojas.forEach((c, i) => tomas[0].est.pose(c, i, 0, cw, plan, n, jt));
-  sonar('barajar');
   const t0 = performance.now();
-  return new Promise((resolve) => {
-    const cuadro = () => {
-      if (g !== genBaraje) return resolve(null);
-      const t = (performance.now() - t0) / 1000 - LATENCIA;
-      while (k < tomas.length) {
-        const T = tomas[k];
-        if (t < T.ini) break;
-        const p = cl((cumEn(t) - cumEn(T.ini)) / (cumEn(T.fin) - cumEn(T.ini)));
-        const fin = t >= T.fin;
-        hojas.forEach((c, i) => T.est.pose(c, i, fin ? 1 : p, cw, plan, n, jt));
-        if (!fin) break;
-        const nuevo = new Array(n); hojas.forEach((c, i) => { nuevo[plan[i]] = c; });
-        hojas = nuevo; k++;
-        if (k < tomas.length) { plan = tomas[k].est.plan(n); hojas.forEach((c, i) => tomas[k].est.pose(c, i, 0, cw, plan, n, jt)); }
-      }
-      if (k >= tomas.length) return resolve(hojas);
+  sonar('barajar');
+  const esperaHasta = async (seg) => { const d = seg * 1000 - (performance.now() - t0); if (d > 0) await espera(d); };
+  for (let k = 0; k < TOMAS_B.length; k++) {
+    const [ini, fin] = TOMAS_B[k], est = estilos[k % estilos.length], plan = est.plan(n);
+    await esperaHasta(ini);
+    if (g !== genBaraje) return null;
+    await new Promise((resolve) => {
+      const cuadro = () => {
+        if (g !== genBaraje) return resolve();
+        const t = (performance.now() - t0) / 1000 - LATENCIA;
+        const p = t >= fin ? 1 : progB(Math.max(t, ini), ini, fin);
+        hojas.forEach((c, i) => est.pose(c, i, p, cw, plan, n));
+        if (t >= fin) return resolve();
+        requestAnimationFrame(cuadro);
+      };
       requestAnimationFrame(cuadro);
-    };
-    requestAnimationFrame(cuadro);
-  });
+    });
+    if (g !== genBaraje) return null;
+    const nuevo = new Array(n); hojas.forEach((c, i) => { nuevo[plan[i]] = c; });
+    hojas = nuevo;
+    hojas.forEach((c, i) => poner(c, i, 0, 0, 0, i * 4));
+  }
+  return g === genBaraje ? hojas : null;
 }
 function cancelarBaraje() {
   genBaraje++; barajando = false;
