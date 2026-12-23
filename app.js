@@ -770,7 +770,8 @@ async function escenaWhatsapp(w, d) {
     vid.play().catch(() => { vid.muted = true; vid.play().catch(fin); });
   });
   await w(200);
-  f.querySelector('.fk-pag').innerHTML = `<h2>Te espero</h2><p>📍 ${aHtml(E.lugar || 'Restaurante La Terraza')}<br>🕒 8:30 p. m.</p>`; await w(2200);
+  { const fe = new Date((E.fecha || new Date(Date.now() + 86400000).toISOString().slice(0, 10)) + 'T12:00:00').toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' });
+    f.querySelector('.fk-pag').innerHTML = `<h2>Te espero</h2><div class="fk-datos"><div>📍 Lugar: ${aHtml(E.lugar || 'Restaurante La Terraza')}</div><div>📅 Fecha: ${fe}</div><div>🕒 Hora: 8:30 p. m.</div></div><p>Esta invitación ya se abrió y no se puede volver a ver.</p>`; await w(3200); }
   f.innerHTML = chat; await w(700);
   toque(f.querySelector('.fk-link')); await w(900);
   f.innerHTML = fkWeb(`<h2>Ya se abrió</h2><p>Esta invitación se ve una sola vez.</p>`);

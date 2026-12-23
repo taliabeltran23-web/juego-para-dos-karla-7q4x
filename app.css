@@ -219,3 +219,6 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .fk-pag p { margin: 0; font-family: Georgia, serif; font-size: 16px; line-height: 1.6; color: #e8d9b8; }
 .fk-abrir { font-family: 'Playball', cursive; font-size: 22px; padding: 10px 30px; border: 0; border-radius: 30px; background: linear-gradient(180deg, #e3c26f, #C9A24B); color: #5E0017; }
 .fk-pvideo { width: 100%; max-height: 100%; border-radius: 14px; background: #000; }
+.fk-pag h2 { font-size: 40px; }
+.fk-datos { font-family: Georgia, serif; font-size: 17px; line-height: 1.9; color: #FFF7E7; margin: 6px 0 10px; }
+.fk-pag p { font-size: 15px; }
