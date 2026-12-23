@@ -18,7 +18,8 @@ const $$ = (s) => [...document.querySelectorAll(s)];
 /* ================= Estado ================= */
 let E = { nick: '', card: null, revealed: false, enviada: false, lugar: '', fecha: '', hora: '' };
 try { E = { ...E, ...JSON.parse(localStorage.getItem(CLAVE) || '{}') }; } catch (_) {}
-const guardar = () => { try { localStorage.setItem(CLAVE, JSON.stringify(E)); } catch (_) {} };
+let enTuto = false;   // durante el tutorial se usan datos de mentira y nada se guarda
+const guardar = () => { if (enTuto) return; try { localStorage.setItem(CLAVE, JSON.stringify(E)); } catch (_) {} };
 const carta = () => CARTAS.find((c) => c.id === E.card) || null;
 
 /* ================= Sonidos ================= */
@@ -89,10 +90,10 @@ function entrarDesdeBienvenida() {
   const b = $('#s-bienvenida');
   if (!b.classList.contains('activa')) return;
   b.classList.add('sale');
-  setTimeout(() => ir(E.nick ? 'inicio' : 'apodo'), 650);
+  setTimeout(() => { if (!E.tutoVisto) iniciarTuto(); else ir(E.nick ? 'inicio' : 'apodo'); }, 650);
 }
 $('#s-bienvenida').addEventListener('click', entrarDesdeBienvenida);
-setTimeout(entrarDesdeBienvenida, 2800);
+setTimeout(() => { if (E.tutoVisto) entrarDesdeBienvenida(); }, 2800); // la primera vez espera el toque (el audio del tutorial lo necesita)
 
 const inApodo = $('#in-apodo');
 inApodo.addEventListener('input', () => { $('#b-apodo').disabled = inApodo.value.trim().length < 1; });
@@ -100,7 +101,6 @@ function confirmarApodo() {
   const v = inApodo.value.trim();
   if (!v) return;
   E.nick = v; guardar(); ir('inicio');
-  if (!E.tutoVisto) setTimeout(() => iniciarTuto(), 700);
 }
 $('#b-apodo').addEventListener('click', confirmarApodo);
 inApodo.addEventListener('keydown', (e) => { if (e.key === 'Enter') confirmarApodo(); });
@@ -428,6 +428,7 @@ function voltear(haciaDorso) {
 }
 function programarVolteo() {
   clearTimeout(tCaratula);
+  if (enTuto) return; // en el tutorial el volteo lo marca la narración
   tCaratula = setTimeout(() => voltear(true), 5000); // la carátula se ve 5 s y luego la carta se voltea
 }
 function mostrarCarta(conAnimacion) {
@@ -595,7 +596,7 @@ function marcarEnviada(tarde) {
   setTimeout(() => ir('inicio'), tarde ? 4500 : 2600);
 }
 async function compartir(canal) {
-  if (!listoInvitacion()) return;
+  if (enTuto || !listoInvitacion()) return;
   const texto = textoInvitacion();
   const f = archivoVideo();
   if (!f) { aviso('El video aún está cargando o no está disponible. Intenta de nuevo en unos segundos.'); precargarVideo(E.card); return; }
@@ -634,31 +635,178 @@ $('#b-guardar').addEventListener('click', async () => {
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
-/* ---- Tutorial con la voz de Lucas ---- */
+/* ---- Tutorial: va antes del apodo, usa datos de mentira y recorre toda la aplicación ---- */
+const VOZ = {
+  '01a': 'Bienvenidos a Juego solo para dos. Te voy a mostrar, paso a paso, cómo se juega.',
+  '02a': 'Cuando termine este recorrido, te pediré un apodo. Aparecerá aquí arriba, y podrás cambiarlo cuando quieras, tocándolo.',
+  '03a': 'Toca Baraja de cartas. Hay dos formas de escoger tu carta. La primera se llama Escojo yo.',
+  '03b': 'Las seis cartas caen una sobre otra, y tú tocas la que quieras. Ninguna deja ver qué esconde.',
+  '04a': 'La carta sale y muestra su carátula. Aquí la ves borrosa, solo para esta demostración. Después de unos segundos, se voltea.',
+  '04b': 'Y al tocar Revelar, aparecen las instrucciones.',
+  '04c': 'Las instrucciones también salen borrosas, solo en el tutorial. Cuando juegues de verdad, las leerás completas.',
+  '05a': 'La segunda forma es Barajar. Tocas el botón, y el azar escoge la carta por ti.',
+  '05b': 'Y la carta que salga, es la que se juega.',
+  '06a': 'Al volver al inicio, tu carta queda guardada en este recuadro. Tócala para volver a verla.',
+  '07a': 'Ahora, Enviar invitación.',
+  '07b': 'Escribe el lugar, la fecha y la hora. La aplicación prepara un video con un sobre que se abre.',
+  '08a': 'Toca Enviar por WhatsApp.',
+  '08b': 'Se abre el menú del celular. Elige WhatsApp.',
+  '08c': 'Recorre tus contactos, y busca a esa persona especial.',
+  '08d': 'Se envía con el video del sobre, y con el lugar, la fecha y la hora. Tú decides a quién; nada sale solo.',
+  '08e': 'Todo esto es una simulación. No se mandó nada.',
+  '09a': 'Si prefieres el correo, tócalo en el menú.',
+  '09b': 'Escribe la dirección de tu pareja.',
+  '09c': 'El video va adjunto, y el mensaje ya trae los datos. Toca Enviar.',
+  '09d': 'Recuerda: es solo una demostración. Nada se manda de verdad.',
+  '10a': 'Solo se envía una invitación por carta. Para empezar de nuevo, toca Reiniciar. Tu apodo no se borra.',
+  '11a': 'Y ahora ya sabes. Una carta, un lugar, una hora… y dos personas decididas a no pensar en nada más. Que empiece el juego. Lo que pase después, será un secreto entre ustedes.',
+};
+// La voz sigue hablando mientras no suena nada de la aplicación; cuando suena la aplicación (barajar, caída, campanitas…) la voz espera.
 const PASOS = [
-  { id: '01-bienvenida', t: 'Bienvenidos a Juego solo para dos. Te voy a mostrar, paso a paso, cómo se juega.' },
-  { id: '02-nombre', sel: '#b-nombre', t: 'Escribe tu apodo. Aparece aquí, y puedes cambiarlo tocándolo.' },
-  { id: '03-baraja', sel: '#b-baraja', t: 'Toca Baraja de cartas. Escoge tú la carta, o deja que las cartas se barajen y el azar decida.' },
-  { id: '04-carta', t: 'La carta sale y se voltea, pero no puedes ver qué dice. Cuando estés lista, toca Revelar.' },
-  { id: '05-miniatura', sel: '#b-mini', t: 'Tu carta queda guardada en este recuadro. Tócala para volver a verla.' },
-  { id: '06-invitacion', sel: '#b-invitar', t: 'Enviar invitación: pon lugar, fecha y hora. Tú eliges por dónde enviarla, WhatsApp o correo, y a quién.' },
-  { id: '07-reiniciar', sel: '#b-invitar', t: 'Solo se envía una invitación por carta. Para empezar de nuevo, toca Reiniciar. Tu apodo no se borra.' },
+  { run: async (v, w, d) => { demo(); ir('inicio'); caja('abajo'); await d('01a'); } },
+  { run: async (v, w, d) => { demo(); ir('inicio'); await w(450); foco($('#b-nombre')); await d('02a'); } },
+  { run: async (v, w, d) => {
+    demo(); ir('inicio'); await w(450); foco($('#b-baraja')); await d('03a'); foco(null);
+    ir('baraja'); await w(7700);                                    // aquí suena el barajado: la voz calla
+    const nz = $$('#mazo .naipe')[3]; foco(nz); await d('03b'); foco(null); nz.click();
+  } },
+  { run: async (v, w, d) => {
+    demo(true); ir('carta'); mostrarCarta(true); caja('arriba');
+    await w(700); await d('04a'); await w(300); voltear(true); await w(1300);  // el volteo suena: la voz calla
+    foco($('#b-revelar')); await d('04b'); foco(null); $('#b-revelar').click(); await w(3500);  // campanitas y chispas: la voz calla
+    caja('arriba'); await d('04c');
+  } },
+  { run: async (v, w, d) => {
+    demo(); ir('baraja'); caja('abajo'); await w(900); $('#m-barajar').click(); await w(500);
+    foco($('#b-barajar')); await d('05a'); foco(null); $('#b-barajar').click();
+    await w(8600); await d('05b');                                  // barajado y jackpot: la voz calla; luego sale la carta
+  } },
+  { run: async (v, w, d) => { demo(true); ir('inicio'); caja('abajo'); await w(450); foco($('#b-mini')); await d('06a'); } },
+  { run: async (v, w, d) => {
+    demo(true); ir('inicio'); caja('abajo'); await w(450); foco($('#b-invitar')); await d('07a'); foco(null);
+    ir('invitacion'); await w(600); await Promise.all([llenarInvitacion(w), d('07b')]);
+  } },
+  { run: async (v, w, d) => { demo(true, true); ir('invitacion'); caja('abajo'); refrescarInvitacion(); await escenaWhatsapp(w, d); } },
+  { run: async (v, w, d) => { demo(true, true); ir('invitacion'); caja('abajo'); refrescarInvitacion(); await escenaCorreo(w, d); } },
+  { run: async (v, w, d) => { demo(true); E.enviada = true; ir('inicio'); caja('abajo'); await w(450); foco($('#b-reiniciar')); await d('10a'); } },
+  { run: async (v, w, d) => { demo(true); E.enviada = true; ir('inicio'); caja('abajo'); await d('11a'); } },
 ];
-let tutoI = 0, tutoAudio = null;
-function pasoTuto() {
-  const p = PASOS[tutoI], foco = $('#tuto-foco');
-  if (tutoAudio) tutoAudio.pause();
-  tutoAudio = new Audio(`assets/tutorial/${p.id}.mp3`); tutoAudio.play().catch(() => {});
-  $('#tuto-texto').textContent = p.t;
-  $('#tuto-sig').textContent = tutoI === PASOS.length - 1 ? 'Listo' : 'Siguiente';
-  const el = p.sel && $(p.sel);
-  if (el && !el.hidden) {
-    const r = el.getBoundingClientRect();
-    Object.assign(foco.style, { display: 'block', left: r.left - 6 + 'px', top: r.top - 6 + 'px', width: r.width + 12 + 'px', height: r.height + 12 + 'px' });
-  } else foco.style.display = 'none';
+let tutoI = 0, tutoAudio = null, respaldoE = null, tokTuto = 0;
+const VOL0 = Object.fromEntries(Object.entries(SND).map(([k, a]) => [k, a.volume]));
+const foco = (el) => {
+  const f = $('#tuto-foco');
+  if (!el || el.hidden) { f.style.display = 'none'; return; }
+  const r = el.getBoundingClientRect();
+  Object.assign(f.style, { display: 'block', left: r.left - 6 + 'px', top: r.top - 6 + 'px', width: r.width + 12 + 'px', height: r.height + 12 + 'px' });
+  caja(r.top + r.height / 2 > window.innerHeight / 2 ? 'arriba' : 'abajo');
+};
+const caja = (pos) => $('.tuto-caja').classList.toggle('arriba', pos === 'arriba');
+// datos de mentira: nada de esto toca lo guardado de verdad
+function demo(conCarta = false, conDatos = false) {
+  if (!conCarta) { E.card = null; E.revealed = false; }
+  else if (!E.card) E.card = CARTAS[1].id;
+  E.enviada = false;
+  if (conDatos) {
+    const m = new Date(Date.now() + 86400000);
+    E.lugar = 'Restaurante La Terraza'; E.fecha = m.toISOString().slice(0, 10); E.hora = '20:30';
+  } else E.lugar = E.fecha = E.hora = '';
 }
-function iniciarTuto() { ir('inicio'); tutoI = 0; document.body.classList.add('en-tuto'); $('#tuto').hidden = false; pasoTuto(); }
-function cerrarTuto() { document.body.classList.remove('en-tuto'); $('#tuto').hidden = true; if (tutoAudio) tutoAudio.pause(); E.tutoVisto = true; guardar(); }
+async function llenarInvitacion(w) {
+  const m = new Date(Date.now() + 86400000);
+  const campos = [['#f-lugar', 'Restaurante La Terraza'], ['#f-fecha', m.toISOString().slice(0, 10)], ['#f-hora', '20:30']];
+  for (const [s, txt] of campos) {
+    const el = $(s);
+    if (el.type === 'text') { for (let i = 1; i <= txt.length; i++) { el.value = txt.slice(0, i); el.dispatchEvent(new Event('input')); await w(55); } }
+    else { el.value = txt; el.dispatchEvent(new Event('input')); }
+    await w(450);
+  }
+}
+/* ---- Pantallas de mentira (compartir, WhatsApp, correo) ---- */
+const falsoMostrar = (html) => { const f = $('#falso'); f.innerHTML = html; f.hidden = false; return f; };
+const falsoOcultar = () => { const f = $('#falso'); f.hidden = true; f.innerHTML = ''; };
+function toque(el) {
+  const f = $('#falso'), r = el.getBoundingClientRect(), s = document.createElement('span');
+  s.className = 'fk-toque'; s.style.left = r.left + r.width / 2 + 'px'; s.style.top = r.top + r.height / 2 + 'px';
+  f.appendChild(s); el.classList.add('fk-sel'); setTimeout(() => s.remove(), 900);
+}
+async function escribirFalso(el, txt, w, ms) { for (let i = 1; i <= txt.length; i++) { el.textContent = txt.slice(0, i); await w(ms); } }
+const FK_HOJA = `<div class="fk-velo"></div><div class="fk-hoja"><div class="fk-asa"></div><p class="fk-tit">Compartir con…</p><div class="fk-apps">
+  <div class="fk-ap" data-a="wa"><i style="background:#25D366">💬</i><span>WhatsApp</span></div>
+  <div class="fk-ap" data-a="co"><i style="background:#EA4335">✉️</i><span>Correo</span></div>
+  <div class="fk-ap"><i style="background:#4285F4">💾</i><span>Guardar</span></div>
+  <div class="fk-ap"><i style="background:#8e44ad">📨</i><span>Mensajes</span></div></div></div>`;
+const FK_CONTACTOS = ['Mamá 🌷', 'Camila (trabajo)', 'Papá', 'Sofi', 'Dr. Ruiz', 'Vecina Marta', 'Tío Pepe', 'Pareja ❤️', 'Yoga martes'];
+const fkContactos = () => `<div class="fk-tel"><div class="fk-barra wa">←&nbsp; Enviar a…</div><div class="fk-caja-lista"><div class="fk-lista">${
+  FK_CONTACTOS.map((n, i) => `<div class="fk-fila"${n.startsWith('Pareja') ? ' data-par' : ''}><b style="background:hsl(${i * 47},45%,62%)">${n[0]}</b><span>${n}</span><em></em></div>`).join('')}</div></div></div>`;
+const fkChat = (txt) => `<div class="fk-tel"><div class="fk-barra wa">←&nbsp; <b class="fk-av">P</b> Pareja ❤️</div><div class="fk-chat"><div class="fk-burbuja"><video class="fk-video" src="assets/video/tutorial.mp4" muted autoplay loop playsinline></video><p>${txt}</p><small>20:12 <u>✓✓</u></small></div></div><div class="fk-entrada"><span>Mensaje</span><button class="fk-enviar wa">➤</button></div></div>`;
+const fkCorreo = (txt) => `<div class="fk-tel"><div class="fk-barra co">✕&nbsp; Mensaje nuevo <button class="fk-enviar co">Enviar</button></div><div class="fk-campo"><label>Para</label><span class="fk-para"></span></div><div class="fk-campo"><label>Asunto</label><span class="fk-asunto"></span></div><div class="fk-cuerpo">${txt}</div><div class="fk-adjunto"><video class="fk-video" src="assets/video/tutorial.mp4" muted autoplay loop playsinline></video><span>invitacion.mp4</span></div><div class="fk-ok">Mensaje enviado ✓</div></div>`;
+const aHtml = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])).replace(/\n/g, '<br>');
+async function escenaWhatsapp(w, d) {
+  const f = falsoMostrar(''); await w(300);
+  toque($('#b-whatsapp')); await d('08a'); await w(300);
+  f.innerHTML = FK_HOJA; await w(300); await d('08b');
+  toque(f.querySelector('[data-a=wa]')); await w(900);
+  f.innerHTML = fkContactos(); await w(500);
+  const lis = f.querySelector('.fk-lista'), h = lis.firstElementChild.offsetHeight;
+  lis.style.transform = `translateY(-${h * 4}px)`;
+  await Promise.all([d('08c'), w(3100)]);
+  const par = f.querySelector('[data-par]'); toque(par); await w(1100);
+  f.innerHTML = fkChat(aHtml(textoInvitacion()));
+  const envio = (async () => { await w(2600); toque(f.querySelector('.fk-enviar')); await w(500); f.querySelector('.fk-burbuja').classList.add('enviada'); })();
+  await Promise.all([d('08d'), envio]); await w(300);
+  await d('08e'); await w(600);
+  falsoOcultar();
+}
+async function escenaCorreo(w, d) {
+  const f = falsoMostrar(''); await w(300);
+  toque($('#b-correo')); await w(700);
+  f.innerHTML = FK_HOJA; await w(300); await d('09a');
+  toque(f.querySelector('[data-a=co]')); await w(900);
+  f.innerHTML = fkCorreo(aHtml(textoInvitacion())); await w(400);
+  await Promise.all([d('09b'), (async () => { await w(300); await escribirFalso(f.querySelector('.fk-para'), 'pareja@correo.com', w, 90); await escribirFalso(f.querySelector('.fk-asunto'), 'Una invitación para ti', w, 50); })()]);
+  await w(300); await d('09c');
+  toque(f.querySelector('.fk-enviar')); await w(600); f.querySelector('.fk-ok').classList.add('ver');
+  await d('09d'); await w(600);
+  falsoOcultar();
+}
+function pasoTuto() {
+  const tk = ++tokTuto, vivo = () => tk === tokTuto;
+  const w = (ms) => new Promise((res, rej) => setTimeout(() => (vivo() ? res() : rej('x')), ms));
+  // d(id): la voz dice ese fragmento y la promesa termina cuando acaba de hablar
+  const d = (id) => new Promise((res, rej) => {
+    if (!vivo()) return rej('x');
+    if (tutoAudio) tutoAudio.pause();
+    $('#tuto-texto').textContent = VOZ[id];
+    let hecho = false;
+    const fin = () => { if (hecho) return; hecho = true; vivo() ? res() : rej('x'); };
+    const a = tutoAudio = new Audio(`assets/tutorial/${id}.mp3`);
+    a.onended = fin;
+    a.onerror = () => setTimeout(fin, VOZ[id].length * 65);
+    a.play().catch(() => setTimeout(fin, VOZ[id].length * 65));
+  });
+  falsoOcultar(); foco(null); caja('abajo');
+  if (tutoAudio) tutoAudio.pause();
+  $('#tuto-sig').textContent = tutoI === PASOS.length - 1 ? 'Listo' : 'Siguiente';
+  Promise.resolve().then(() => PASOS[tutoI].run(vivo, w, d)).catch((e) => { if (e !== 'x') console.error(e); });
+}
+function iniciarTuto() {
+  if (enTuto) return;
+  respaldoE = JSON.parse(JSON.stringify(E)); enTuto = true;
+  E = { nick: 'Tu apodo', card: null, revealed: false, enviada: false, lugar: '', fecha: '', hora: '', tutoVisto: true };
+  videoBlob = null; videoDe = null;
+  Object.entries(SND).forEach(([k, a]) => { a.volume = VOL0[k] * 0.45; });
+  document.body.classList.add('en-tuto'); $('#tuto').hidden = false; tutoI = 0; pasoTuto();
+}
+function cerrarTuto() {
+  tokTuto++; falsoOcultar(); foco(null); cancelarBaraje(); clearTimeout(tCaratula); limpiarChispas(); $('#visor').hidden = true;
+  document.body.classList.remove('en-tuto'); $('#tuto').hidden = true;
+  if (tutoAudio) tutoAudio.pause();
+  if (enTuto) { E = respaldoE; enTuto = false; }
+  Object.entries(SND).forEach(([k, a]) => { a.volume = VOL0[k]; });
+  videoBlob = null; videoDe = null;
+  E.tutoVisto = true; guardar();
+  ir(E.nick ? 'inicio' : 'apodo');   // el apodo se pide cuando termina el tutorial
+}
 $('#tuto-sig').addEventListener('click', () => { if (tutoI >= PASOS.length - 1) return cerrarTuto(); tutoI++; pasoTuto(); });
 $('#tuto-saltar').addEventListener('click', cerrarTuto);
 $('#b-tuto').addEventListener('click', iniciarTuto);

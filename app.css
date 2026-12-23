@@ -163,3 +163,47 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 
 /* Durante el tutorial ninguna carta se ve: así no se revela ninguna mientras se explican las instrucciones */
 .en-tuto .mini img { filter: blur(9px) saturate(.9); transform: scale(1.12); }
+
+/* ---- Tutorial: el botón palpita, la caja sube cuando el foco está abajo, y las pantallas de mentira ---- */
+#tuto-sig { animation: latido 1.1s ease-in-out infinite; }
+@keyframes latido { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(201,162,75,.75); } 50% { transform: scale(1.1); box-shadow: 0 0 0 14px rgba(201,162,75,0); } }
+.tuto-caja.arriba { top: 14px; bottom: auto; }
+.en-tuto #img-patron, .en-tuto #inv-mini { filter: blur(10px); }
+.en-tuto #img-resp { filter: blur(11px) !important; }
+.falso { position: absolute; inset: 0; overflow: hidden; }
+.falso[hidden] { display: none; }
+.fk-velo { position: absolute; inset: 0; background: rgba(20,0,8,.55); }
+.fk-hoja { position: absolute; left: 0; right: 0; bottom: 0; background: #fff; border-radius: 22px 22px 0 0; padding: 10px 14px 190px; animation: sube .35s ease; }
+@keyframes sube { from { transform: translateY(100%); } }
+.fk-asa { width: 44px; height: 5px; border-radius: 3px; background: #ccc; margin: 0 auto 10px; }
+.fk-tit { margin: 0 0 12px; color: #333; font: 600 15px system-ui, sans-serif; text-align: center; }
+.fk-apps { display: flex; justify-content: space-around; }
+.fk-ap { display: flex; flex-direction: column; align-items: center; gap: 6px; font: 12px system-ui, sans-serif; color: #444; border-radius: 12px; padding: 6px; }
+.fk-ap i { font-style: normal; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; font-size: 26px; }
+.fk-sel { background: rgba(201,162,75,.35) !important; }
+.fk-toque { position: absolute; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(201,162,75,.55); border: 3px solid #C9A24B; animation: toca .8s ease-out forwards; pointer-events: none; z-index: 5; }
+@keyframes toca { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+.fk-tel { position: absolute; inset: 0; background: #f4f4f4; font-family: system-ui, sans-serif; color: #222; animation: sube .3s ease; }
+.fk-barra { padding: 16px 14px; color: #fff; font-weight: 600; font-size: 17px; display: flex; align-items: center; gap: 8px; }
+.fk-barra.wa { background: #075E54; } .fk-barra.co { background: #8a1c2b; justify-content: flex-start; }
+.fk-av { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #c9a24b; font-size: 15px; }
+.fk-caja-lista { height: 330px; overflow: hidden; background: #fff; }
+.fk-lista { transition: transform 2.6s ease-in-out; }
+.fk-fila { height: 66px; display: flex; align-items: center; gap: 14px; padding: 0 16px; border-bottom: 1px solid #eee; font-size: 17px; }
+.fk-fila b { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 18px; }
+.fk-chat { padding: 18px 12px; display: flex; justify-content: flex-end; }
+.fk-burbuja { max-width: 78%; background: #dcf8c6; border-radius: 12px 12px 2px 12px; padding: 6px; font-size: 14px; box-shadow: 0 1px 1px rgba(0,0,0,.15); transform-origin: right bottom; }
+.fk-burbuja p { margin: 6px 4px 2px; } .fk-burbuja small { display: block; text-align: right; color: #667; font-size: 11px; } .fk-burbuja small u { text-decoration: none; color: #aaa; }
+.fk-burbuja.enviada small u { color: #34b7f1; }
+.fk-video { display: block; width: 100%; border-radius: 8px; background: #5E0017; max-height: 170px; object-fit: cover; }
+.fk-entrada { position: absolute; left: 0; right: 0; top: 410px; display: flex; gap: 8px; padding: 8px 10px; align-items: center; }
+.fk-entrada span { flex: 1; background: #fff; border-radius: 22px; padding: 11px 16px; color: #999; }
+.fk-enviar.wa { width: 46px; height: 46px; border-radius: 50%; border: 0; background: #25D366; color: #fff; font-size: 20px; }
+.fk-enviar.co { margin-left: auto; border: 0; background: #fff; color: #8a1c2b; border-radius: 16px; padding: 7px 16px; font-weight: 700; font-size: 15px; }
+.fk-campo { background: #fff; display: flex; gap: 12px; padding: 14px; border-bottom: 1px solid #eee; font-size: 16px; }
+.fk-campo label { color: #888; width: 52px; } .fk-para, .fk-asunto { color: #222; min-height: 1.2em; }
+.fk-cuerpo { background: #fff; padding: 14px; font-size: 15px; line-height: 1.4; }
+.fk-adjunto { background: #fff; margin: 6px 14px; padding: 8px; border: 1px solid #ddd; border-radius: 10px; display: flex; gap: 10px; align-items: center; font-size: 14px; }
+.fk-adjunto .fk-video { width: 86px; height: 56px; }
+.fk-ok { position: absolute; left: 50%; top: 52%; transform: translate(-50%, 10px); background: #222; color: #fff; padding: 12px 22px; border-radius: 24px; opacity: 0; transition: all .4s; }
+.fk-ok.ver { opacity: 1; transform: translate(-50%, 0); }
