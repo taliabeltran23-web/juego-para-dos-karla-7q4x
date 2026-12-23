@@ -374,10 +374,14 @@ function mostrarCarta(conAnimacion) {
   }
 }
 function pintarAccionesCarta() {
-  $('#b-revelar').hidden = !!E.revealed || viendoCaratula;
-  $('#b-ver-caratula').hidden = !!E.revealed || viendoCaratula;
-  $('#b-ocultar').hidden = !E.revealed;
-  $('#pista').hidden = !E.revealed;
+  // mientras se ve la carátula no hay ningún botón: todos aparecen juntos cuando la carta se voltea
+  const ver = viendoCaratula;
+  $('#b-revelar').hidden = !!E.revealed || ver;
+  $('#b-ver-caratula').hidden = ver;
+  $('#b-ocultar').hidden = !E.revealed || ver;
+  $('#pista').hidden = !E.revealed || ver;
+  $('#b-volver-inicio').hidden = ver;
+  $('#s-carta .atras').hidden = ver;
 }
 $('#b-ver-caratula').addEventListener('click', () => { voltear(false); programarVolteo(); });
 $('#b-revelar').addEventListener('click', () => {
@@ -396,7 +400,7 @@ $('#b-volver-inicio').addEventListener('click', () => ir('inicio'));
 
 /* ---- Visor para leer las instrucciones grandes ---- */
 $('.dorso').addEventListener('click', () => {
-  if (!E.revealed) return;
+  if (!E.revealed || viendoCaratula) return;
   const c = carta(); if (!c) return;
   const img = $('#visor-img');
   img.src = IMG(c.id + '-descripcion');
