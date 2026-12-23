@@ -564,64 +564,61 @@ function pintarInvitacion() {
   $('#f-fecha').min = new Date().toISOString().slice(0, 10);
   refrescarInvitacion();
   $('#inv-aviso').textContent = '';
-  precargarVideo(c.id);
 }
 function refrescarInvitacion() {
   $('#inv-mensaje').textContent = textoInvitacion();
   const ok = listoInvitacion();
-  ['#b-enviar', '#b-guardar'].forEach((s) => { $(s).disabled = !ok; });
+  $('#b-enviar').disabled = !ok;
+  if (ok && SERVICIO && !enTuto) crearEnlaceServicio().catch(() => {});   // se prepara con tiempo para que el menú de compartir abra al instante
 }
 ['#f-lugar', '#f-fecha', '#f-hora'].forEach((s) => $(s).addEventListener('input', () => {
   E.lugar = $('#f-lugar').value; E.fecha = $('#f-fecha').value; E.hora = $('#f-hora').value; guardar(); refrescarInvitacion();
 }));
-async function precargarVideo(id) {
-  if (videoDe === id && videoBlob) return videoBlob;
-  videoBlob = null; videoDe = id;
-  try {
-    const r = await fetch(`assets/video/${id}.mp4`);
-    if (!r.ok) throw new Error('sin video');
-    videoBlob = await r.blob();
-  } catch (_) { videoBlob = null; }
-  return videoBlob;
-}
 const aviso = (t) => { $('#inv-aviso').textContent = t; };
-function archivoVideo() {
-  const c = carta();
-  return videoBlob ? new File([videoBlob], `invitacion-juego-para-dos-${c.id}.mp4`, { type: 'video/mp4' }) : null;
-}
 function marcarEnviada(tarde) {
   E.enviada = true; guardar();
   $('#b-enviar').disabled = true;
   aviso('Listo. Tú elegiste a quién se la enviaste. Solo se puede enviar una vez; para cambiar de carta, Reiniciar.');
   setTimeout(() => ir('inicio'), tarde ? 4500 : 2600);
 }
+// El video no se manda ni se puede descargar desde la aplicación: se envía un enlace a una página web (ver.html) donde se reproduce una sola vez
+const SERVICIO = '';   // dirección del servicio de un solo uso (servicio-un-solo-uso/); vacío = solo vale por aparato
+let enlaceListo = null;
+function clavesDatos() { return JSON.stringify([E.card, E.lugar.trim(), E.fecha, E.hora]); }
+async function crearEnlaceServicio() {
+  const k = clavesDatos();
+  if (enlaceListo && enlaceListo.k === k) return enlaceListo.p;
+  const p = fetch(SERVICIO + '/crear', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ c: E.card, l: E.lugar.trim(), f: E.fecha, h: E.hora }) })
+    .then((r) => { if (!r.ok) throw new Error('crear'); return r.json(); })
+    .then((d) => new URL('ver.html', location.href).href + '#' + d.id);
+  enlaceListo = { k, p };
+  p.catch(() => { if (enlaceListo && enlaceListo.p === p) enlaceListo = null; });
+  return p;
+}
+function enlaceInvitacion() {
+  const t = Array.from(crypto.getRandomValues(new Uint8Array(8)), (x) => x.toString(16).padStart(2, '0')).join('');
+  const o = JSON.stringify({ c: E.card, l: E.lugar.trim(), f: E.fecha, h: E.hora, t });
+  const b = btoa(unescape(encodeURIComponent(o))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return new URL('ver.html', location.href).href + '#' + b;
+}
+const textoEnvio = (enlace) => textoInvitacion() + '\n\n🎬 Ábrela aquí (se ve una sola vez): ' + enlace;
 async function compartir() {
   if (enTuto || !listoInvitacion()) return;
-  const texto = textoInvitacion();
-  const f = archivoVideo();
-  if (!f) { aviso('El video aún está cargando o no está disponible. Intenta de nuevo en unos segundos.'); precargarVideo(E.card); return; }
-  if (navigator.canShare && navigator.canShare({ files: [f] })) {
-    try {
-      await navigator.share({ files: [f], text: texto, title: 'Juego solo para dos' });
-      marcarEnviada();
-    } catch (e) {
-      aviso(e && e.name === 'AbortError' ? 'Cancelaste el envío. No se mandó nada.' : 'No se pudo abrir el menú de enviar. Prueba "Guardar el video".');
-    }
+  let enlace;
+  try { enlace = SERVICIO ? await crearEnlaceServicio() : enlaceInvitacion(); }
+  catch (_) { aviso('No se pudo crear la invitación. Revisa tu internet e intenta de nuevo.'); return; }
+  const t = textoEnvio(enlace);
+  if (navigator.share) {
+    try { await navigator.share({ title: 'Juego solo para dos', text: t }); marcarEnviada(); }
+    catch (e) { aviso(e && e.name === 'AbortError' ? 'Cancelaste el envío. No se mandó nada.' : 'No se pudo abrir el menú de enviar. Intenta de nuevo.'); }
     return;
   }
-  // Este aparato no puede adjuntar el video desde la aplicación (computador o navegador antiguo): se guarda el video y se explica
-  $('#b-guardar').click();
-  aviso('Aquí no se puede adjuntar el video directamente. Se guardó el video: adjúntalo tú en WhatsApp o en tu correo. Para escribir el mensaje, copia el texto de arriba.');
+  // computador o navegador sin menú de compartir: se abre WhatsApp con el mensaje
+  window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener');
+  aviso('Se abrió WhatsApp con el mensaje y el enlace. Tú eliges a quién se lo envías.');
+  marcarEnviada(true);
 }
 $('#b-enviar').addEventListener('click', compartir);
-$('#b-guardar').addEventListener('click', async () => {
-  const f = archivoVideo() || (await precargarVideo(E.card), archivoVideo());
-  if (!f) { aviso('El video no está disponible todavía.'); return; }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  aviso('Video guardado en tu celular.');
-});
 
 /* ================= Arranque ================= */
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
@@ -642,15 +639,15 @@ const VOZ = {
   '05b': 'Y la carta que salga, es la que se juega.',
   '06a': 'Al volver al inicio, tu carta queda guardada en este recuadro. Tócala para volver a verla.',
   '07a': 'Ahora, Enviar invitación.',
-  '07b': 'Escribe el lugar, la fecha y la hora. La aplicación prepara un video con un sobre que se abre.',
+  '07b': 'Escribe el lugar, la fecha y la hora. Tu pareja recibirá un enlace, y verá un video de un sobre que se abre, una sola vez, en el aparato donde lo abra.',
   '08a': 'Toca Enviar.',
   '08b': 'Se abre el menú del celular. Elige WhatsApp.',
   '08c': 'Recorre tus contactos, y busca a esa persona especial.',
-  '08d': 'Se envía con el video del sobre, y con el lugar, la fecha y la hora. Tú decides a quién; nada sale solo.',
+  '08d': 'Se envía el mensaje con un enlace. Tu pareja lo abre, y el video se reproduce en una página web, una sola vez, en el aparato donde lo abra. Tú decides a quién.',
   '08e': 'Todo esto es una simulación. No se mandó nada.',
   '09a': 'Si prefieres el correo, toca Enviar otra vez, y en el menú elige Correo.',
   '09b': 'Escribe la dirección de tu pareja.',
-  '09c': 'El video va adjunto, y el mensaje ya trae los datos. Toca Enviar.',
+  '09c': 'El mensaje ya trae los datos y el enlace. Toca Enviar.',
   '09d': 'Recuerda: es solo una demostración. Nada se manda de verdad.',
   '10a': 'Solo se envía una invitación por carta. Para empezar de nuevo, toca Reiniciar. Tu apodo no se borra.',
   '11a': 'Y ahora ya sabes. Una carta, un lugar, una hora… y dos personas decididas a no pensar en nada más. Que empiece el juego. Lo que pase después, será un secreto entre ustedes.',
@@ -737,7 +734,7 @@ const FK_CONTACTOS = ['Mamá 🌷', 'Camila (trabajo)', 'Papá', 'Sofi', 'Dr. Ru
 const fkContactos = () => `<div class="fk-tel"><div class="fk-barra wa">←&nbsp; Enviar a…</div><div class="fk-caja-lista"><div class="fk-lista">${
   FK_CONTACTOS.map((n, i) => `<div class="fk-fila"${n.startsWith('Pareja') ? ' data-par' : ''}><b style="background:hsl(${i * 47},45%,62%)">${n[0]}</b><span>${n}</span><em></em></div>`).join('')}</div></div></div>`;
 const fkChat = (txt) => `<div class="fk-tel"><div class="fk-barra wa">←&nbsp; <b class="fk-av">P</b> Pareja ❤️</div><div class="fk-chat"><div class="fk-burbuja"><video class="fk-video" src="assets/video/tutorial.mp4" muted autoplay loop playsinline></video><p>${txt}</p><small>20:12 <u>✓✓</u></small></div></div><div class="fk-entrada"><span>Mensaje</span><button class="fk-enviar wa">➤</button></div></div>`;
-const fkCorreo = (txt) => `<div class="fk-tel"><div class="fk-barra co">✕&nbsp; Mensaje nuevo <button class="fk-enviar co">Enviar</button></div><div class="fk-campo"><label>Para</label><span class="fk-para"></span></div><div class="fk-campo"><label>Asunto</label><span class="fk-asunto"></span></div><div class="fk-cuerpo">${txt}</div><div class="fk-adjunto"><video class="fk-video" src="assets/video/tutorial.mp4" muted autoplay loop playsinline></video><span>invitacion.mp4</span></div><div class="fk-ok">Mensaje enviado ✓</div></div>`;
+const fkCorreo = (txt) => `<div class="fk-tel"><div class="fk-barra co">✕&nbsp; Mensaje nuevo <button class="fk-enviar co">Enviar</button></div><div class="fk-campo"><label>Para</label><span class="fk-para"></span></div><div class="fk-campo"><label>Asunto</label><span class="fk-asunto"></span></div><div class="fk-cuerpo">${txt}</div><div class="fk-ok">Mensaje enviado ✓</div></div>`;
 const aHtml = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])).replace(/\n/g, '<br>');
 async function escenaWhatsapp(w, d) {
   const f = falsoMostrar(''); await w(300);
@@ -749,7 +746,7 @@ async function escenaWhatsapp(w, d) {
   lis.style.transform = `translateY(-${h * 4}px)`;
   await Promise.all([d('08c'), w(3100)]);
   const par = f.querySelector('[data-par]'); toque(par); await w(1100);
-  f.innerHTML = fkChat(aHtml(textoInvitacion()));
+  f.innerHTML = fkChat(aHtml(textoEnvio(enlaceInvitacion().replace(/(ver\.html#.{14}).*/, '$1…'))));
   const envio = (async () => { await w(2600); toque(f.querySelector('.fk-enviar')); await w(500); f.querySelector('.fk-burbuja').classList.add('enviada'); })();
   await Promise.all([d('08d'), envio]); await w(300);
   await d('08e'); await w(600);
@@ -760,7 +757,7 @@ async function escenaCorreo(w, d) {
   toque($('#b-enviar')); await w(700);
   f.innerHTML = FK_HOJA; await w(300); await d('09a');
   toque(f.querySelector('[data-a=co]')); await w(900);
-  f.innerHTML = fkCorreo(aHtml(textoInvitacion())); await w(400);
+  f.innerHTML = fkCorreo(aHtml(textoEnvio(enlaceInvitacion().replace(/(ver\.html#.{14}).*/, '$1…')))); await w(400);
   await Promise.all([d('09b'), (async () => { await w(300); await escribirFalso(f.querySelector('.fk-para'), 'pareja@correo.com', w, 90); await escribirFalso(f.querySelector('.fk-asunto'), 'Una invitación para ti', w, 50); })()]);
   await w(300); await d('09c');
   toque(f.querySelector('.fk-enviar')); await w(600); f.querySelector('.fk-ok').classList.add('ver');
