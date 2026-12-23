@@ -312,31 +312,42 @@ const ESTILOS = [
 ];
 // Las tres barajadas del audio se hacen, cada una con un estilo distinto y en orden aleatorio; en los silencios las cartas no se mueven
 // Antes de barajar: sale el mazo, las cartas se muestran una tras otra en abanico (sonido de ruleta que va frenando), se quedan unos segundos y se vuelven a juntar
-function animaFija(el, a, b, dur, delay, ease) {
-  const an = el.animate([{ transform: a }, { transform: b }], { duration: dur, delay, easing: ease, fill: 'both' });
-  return an.finished.then(() => { el.style.transform = b; an.cancel(); }).catch(() => {});
+function animaFija(el, kf, dur, delay, ease) {
+  const an = el.animate(kf.map((t) => ({ transform: t })), { duration: dur, delay, easing: ease, fill: 'both' });
+  const fin = kf[kf.length - 1];
+  return an.finished.then(() => { el.style.transform = fin; an.cancel(); }).catch(() => {});
 }
+// Instantes (s) de los golpes de la ruleta, medidos con librosa en ruleta.mp3: 0,57 · 1,04 · 1,80 · 2,63 · 3,52 · 4,49 · 5,56 · 6,76 (cada vez más espaciados, como una ruleta que frena).
+// Cada carta cae en un golpe, y entre golpe y golpe cae otra, hasta las 14.
+const GOLPES_RULETA = [0.57, 0.80, 1.04, 1.42, 1.80, 2.21, 2.63, 3.07, 3.52, 4.00, 4.49, 5.02, 5.56, 6.16];
 async function abrirMazo(esc, g) {
   const hojas = [...esc.children], n = hojas.length;
-  const W = esc.clientWidth || 340, cw = anchoHoja();
-  const esc_ = Math.min(0.62, (W * 0.8) / cw);
-  sonar('ruleta');
-  const T = 5400, SALIDA = 650;
-  const fanT = (i) => { const u = i / (n - 1) - 0.5; return `translate(${u * W * 0.78}px, ${Math.abs(u) * 36 - 6}px) rotate(${u * 46}deg) scale(${esc_})`; };
-  const pila = (i) => `translate(0px, ${-i * 1.6}px) rotate(0deg) scale(1)`;
+  const cw = anchoHoja();
+  const disp = Math.min(window.innerWidth - 24, 400);
+  const paso = Math.max(10, (disp - cw) / (n - 1));
+  const FLY = 380;
+  const pila = (i) => `translate(0px, ${-i * 1.6}px) rotate(0deg)`;
+  // abanico de casino: una carta al lado de otra, cada una sobre la anterior, formando un arco
+  const puesto = (s) => { const u = s / (n - 1) - 0.5; return `translate(${u * paso * (n - 1)}px, ${4 * u * u * 30 + 6}px) rotate(${u * 26}deg)`; };
   hojas.forEach((c, i) => { c.style.zIndex = i; });
+  sonar('ruleta');
+  const t0 = performance.now();
   const trabajos = hojas.map((c, i) => {
-    const k = n - 1 - i; // la de arriba sale primero; el ritmo se va frenando como la ruleta
-    const delay = 250 + T * Math.pow(k / n, 1.55);
-    return animaFija(c, pila(i), fanT(i), SALIDA, delay, 'cubic-bezier(.2,.8,.3,1)');
+    const s = n - 1 - i; // la de arriba del mazo se lanza primero y queda a la izquierda; las siguientes se apoyan encima
+    c.style.zIndex = 20 + s;
+    const u = s / (n - 1) - 0.5;
+    const medio = `translate(${u * paso * (n - 1) * 0.5}px, -70px) rotate(${u * 12 - 8}deg)`;
+    const delay = Math.max(0, GOLPES_RULETA[s] * 1000 - FLY);
+    return animaFija(c, [pila(i), medio, puesto(s)], FLY, delay, 'cubic-bezier(.25,.7,.3,1)');
   });
   await Promise.all(trabajos);
   if (g !== genBaraje) return false;
-  await espera(1000);
+  const resto = 7050 - (performance.now() - t0);
+  if (resto > 0) await espera(resto);
   if (g !== genBaraje) return false;
   try { SND.ruleta.pause(); } catch (_) {}
   sonar('whoosh');
-  await Promise.all(hojas.map((c, i) => animaFija(c, fanT(i), pila(i), 600, (n - 1 - i) * 25, 'cubic-bezier(.4,0,.2,1)')));
+  await Promise.all(hojas.map((c, i) => { const s = n - 1 - i; return animaFija(c, [puesto(s), pila(i)], 650, s * 25, 'cubic-bezier(.4,0,.2,1)'); }));
   if (g !== genBaraje) return false;
   hojas.forEach((c, i) => { c.style.zIndex = i * 4; c.style.transform = `translate(0, ${-i * 1.6}px) rotate(0deg)`; });
   await espera(250);
