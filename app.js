@@ -320,45 +320,39 @@ function animaFija(el, kf, dur, delay, ease) {
 // Instantes (s) de los golpes de la ruleta, medidos con librosa en ruleta.mp3: 0,57 · 1,04 · 1,80 · 2,63 · 3,52 · 4,49 · 5,56 · 6,76 (cada vez más espaciados, como una ruleta que frena).
 // Cada carta cae en un golpe, y entre golpe y golpe cae otra, hasta las 14.
 const GOLPES_RULETA = [0.57, 0.80, 1.04, 1.42, 1.80, 2.21, 2.63, 3.07, 3.52, 4.00, 4.49, 5.02, 5.56, 6.16];
-// Dos formas de sacar el mazo (del video de referencia): 1) abanico circular, todas las cartas giran desde un mismo punto; 4) casita de cartas. Se elige una al azar.
+// Dos formas de sacar el mazo (del video de referencia): abanico circular completo, o pasar todas las cartas de una mano a la otra. Se elige una al azar.
 const TF = (x, y, r, sx, sy) => `translate(${x}px, ${y}px) rotate(${r}deg) scale(${sx}, ${sy})`;
 function disenoCirculo(n, cw, H, Hs, disp) {
-  const sc = Math.min(1, (disp - 20) / (2 * 0.8 * H * 0.9));
-  const Y = -0.10 * H;
-  return { origen: '50% 80%', fin: (s) => TF(0, Y, -120 + (240 * s) / (n - 1), sc, sc), medio: (s) => TF(0, Y - 30, -120 + (240 * s) / (n - 1) * 0.5 - 30, sc, sc) };
+  // círculo completo: las cartas giran desde un mismo punto (la mano) en el centro y se extienden hacia todos lados
+  const R = 0.92, sc = Math.min(1, (disp - 16) / (2 * R * H), (Hs - 8) / (2 * R * H));
+  const Y = -0.42 * H, ang = (s) => -165 + (330 * s) / (n - 1);
+  return { origen: '50% 92%', ini: (i) => TF(0, -i * 1.6, 0, 1, 1), fin: (s) => TF(0, Y, ang(s), sc, sc), medio: (s) => TF(0, Y * 0.9, ang(s) * 0.5 - 20, sc * 1.05, sc * 1.05) };
 }
-function disenoCasita(n, cw, H, Hs, disp) {
-  const al = 16, sa = Math.sin((al * Math.PI) / 180), ca = Math.cos((al * Math.PI) / 180);
-  const sW = (disp - 16) / (6 * H * sa + (1.1 + ca) * cw);
-  const sH = (Hs - 14) / ((2 * ca + 1) * H);
-  const sc = Math.min(0.5, sW, sH), h = H * sc, w = cw * sc;
-  const sp = 2 * h * sa + 0.55 * w, grosor = 7;
-  const B = Hs / 2 - 8, apex1 = B - h * ca, apex2 = apex1 - 6 - h * ca;
-  const f1 = [-sp, 0, sp], f2 = [-sp / 2, sp / 2];
-  const P = [];
-  const marco = (fx, base) => { P.push(TF(fx - (h * sa) / 2, base - (h * ca) / 2, al, sc, sc)); P.push(TF(fx + (h * sa) / 2, base - (h * ca) / 2, -al, sc, sc)); };
-  const plano = (x, y) => P.push(TF(x, y, 90, grosor / cw, sp / H));
-  f1.forEach((fx) => marco(fx, B));
-  plano(-sp / 2, apex1 - 3); plano(sp / 2, apex1 - 3);
-  f2.forEach((fx) => marco(fx, apex1 - 6));
-  plano(0, apex2 - 3);
-  P.push(TF(0, apex2 - 6 - h / 2, 0, sc, sc));
-  return { origen: '', fin: (s) => P[s], medio: (s) => P[s].replace(/translate\(([-\d.]+)px, ([-\d.]+)px\)/, (m, x, y) => `translate(${x}px, ${+y - 60}px)`) };
+function disenoCascada(n, cw, H, Hs, disp) {
+  // todas las cartas pasan de una mano a la otra: un chorro en arco desde el mazo de arriba-izquierda hasta el montón de abajo-derecha
+  const sx = Math.min(80, disp * 0.2), ty = 62;
+  const aterriza = (s) => TF(sx, ty - s * 1.6, ((s * 37) % 5) - 2, 1, 1);
+  return { origen: '', pre: true, ini: (i) => TF(-sx, -ty - i * 1.6, 0, 1, 1), fin: aterriza,
+    medio: () => TF(0, -ty - 120, 22, 1, 1) };
 }
 async function abrirMazo(esc, g) {
   const hojas = [...esc.children], n = hojas.length;
   const cw = anchoHoja(), H = (cw * 88) / 63;
   const disp = Math.min(window.innerWidth - 24, 400), Hs = esc.clientHeight || 380;
-  const dis = azar(2) === 0 ? disenoCirculo(n, cw, H, Hs, disp) : disenoCasita(n, cw, H, Hs, disp);
-  const FLY = 420;
+  const dis = azar(2) === 0 ? disenoCirculo(n, cw, H, Hs, disp) : disenoCascada(n, cw, H, Hs, disp);
+  const FLY = dis.pre ? 520 : 420;
   const pila = (i) => TF(0, -i * 1.6, 0, 1, 1);
   hojas.forEach((c) => { c.style.transformOrigin = dis.origen; });
+  if (dis.pre) { // el mazo pasa a la mano de arriba-izquierda
+    await Promise.all(hojas.map((c, i) => animaFija(c, [pila(i), dis.ini(i)], 380, 0, 'ease-out')));
+    if (g !== genBaraje) return false;
+  }
   sonar('ruleta');
   const t0 = performance.now();
   const trabajos = hojas.map((c, i) => {
     const s = n - 1 - i; // la de arriba del mazo sale primero
     c.style.zIndex = 20 + s;
-    return animaFija(c, [pila(i), dis.medio(s), dis.fin(s)], FLY, Math.max(0, GOLPES_RULETA[s] * 1000 - FLY), 'cubic-bezier(.25,.7,.3,1)');
+    return animaFija(c, [dis.ini(i), dis.medio(s), dis.fin(s)], FLY, Math.max(0, GOLPES_RULETA[s] * 1000 - FLY), dis.pre ? 'cubic-bezier(.3,.55,.45,1)' : 'cubic-bezier(.25,.7,.3,1)');
   });
   await Promise.all(trabajos);
   if (g !== genBaraje) return false;
