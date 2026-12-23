@@ -94,7 +94,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .mazo.elegida .naipe:not(.sale) { opacity: .35; }
 
 .escena-baraje { position: relative; width: min(100%, 380px); height: min(46vh, 380px); margin-top: 6px; }
-.hoja { position: absolute; left: 50%; top: 50%; width: var(--cw); aspect-ratio: 63 / 88; margin-left: calc(var(--cw) / -2); margin-top: calc(var(--cw) * 88 / 63 / -2); border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1.5px #C9A24B, -3px 2px 7px rgba(40,0,10,.5); background: var(--borgona); will-change: transform; }
+.hoja { position: absolute; left: 50%; top: 50%; width: var(--cw); aspect-ratio: 63 / 88; margin-left: calc(var(--cw) / -2); margin-top: calc(var(--cw) * 88 / 63 / -2); border-radius: 12px; overflow: hidden; box-shadow: 0 3px 8px rgba(40,0,10,.35); background: var(--borgona); will-change: transform; }
 .hoja img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
 /* ---- Carta ---- */

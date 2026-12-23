@@ -28,8 +28,7 @@ const SND = {
   elegir: Object.assign(new Audio('assets/audio/elegir.mp3'), { volume: 0.75, preload: 'auto' }),
   jackpot: Object.assign(new Audio('assets/audio/jackpot.mp3'), { volume: 0.7, preload: 'auto' }),
   barajar: Object.assign(new Audio('assets/audio/barajar.mp3'), { volume: 0.8, preload: 'auto' }),
-  caida: Object.assign(new Audio('assets/audio/caida.mp3'), { volume: 0.85, preload: 'auto' }),
-  ruleta: Object.assign(new Audio('assets/audio/ruleta.mp3'), { volume: 0.8, preload: 'auto' }),
+  caida: Object.assign(new Audio('assets/audio/caida.mp3'), { volume: 1, preload: 'auto' }),
 };
 let sonidoListo = false;
 function desbloquearSonido() {
@@ -312,88 +311,6 @@ const ESTILOS = [
     } },
 ];
 // Las tres barajadas del audio se hacen, cada una con un estilo distinto y en orden aleatorio; en los silencios las cartas no se mueven
-// Antes de barajar: sale el mazo, las cartas se muestran una tras otra en abanico (sonido de ruleta que va frenando), se quedan unos segundos y se vuelven a juntar
-function animaFija(el, kf, dur, delay, ease) {
-  const an = el.animate(kf.map((t) => ({ transform: t })), { duration: dur, delay, easing: ease, fill: 'both' });
-  const fin = kf[kf.length - 1];
-  return an.finished.then(() => { el.style.transform = fin; an.cancel(); }).catch(() => {});
-}
-// Instantes (s) de los golpes de la ruleta, medidos con librosa en ruleta.mp3: 0,57 · 1,04 · 1,80 · 2,63 · 3,52 · 4,49 · 5,56 · 6,76 (cada vez más espaciados, como una ruleta que frena).
-// Cada carta cae en un golpe, y entre golpe y golpe cae otra, hasta las 14.
-const GOLPES_RULETA = [0.57, 0.80, 1.04, 1.42, 1.80, 2.21, 2.63, 3.07, 3.52, 4.00, 4.49, 5.02, 5.56, 6.16];
-// Dos formas de sacar el mazo (del video de referencia): abanico circular completo, o pasar todas las cartas de una mano a la otra. Se elige una al azar.
-const TF = (x, y, r, sx, sy) => `translate(${x}px, ${y}px) rotate(${r}deg) scale(${sx}, ${sy})`;
-// ---- Sacar el mazo, guiado por el audio de la ruleta (ruleta.mp3) ----
-// El audio es un traqueteo continuo: sube rápido a los 0,2–0,4 s, mantiene golpes fuertes (1,04 · 1,80 · 2,65 · 3,5 · 4,5 · 5,5 s) y se va apagando hasta el silencio a los 7,2 s.
-// ENV_RULETA = volumen cada 20 ms (0–99). El movimiento avanza más cuando el sonido es más fuerte y se detiene al apagarse.
-const ENV_RULETA = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 5, 8, 8, 28, 31, 30, 30, 40, 40, 48, 51, 52, 69, 67, 52, 54, 60, 71, 69, 61, 53, 52, 53, 49, 43, 42, 42, 42, 46, 57, 69, 69, 77, 68, 63, 62, 63, 68, 66, 79, 84, 95, 84, 62, 58, 55, 51, 52, 53, 59, 60, 59, 62, 62, 58, 63, 62, 52, 48, 55, 56, 46, 40, 46, 45, 39, 40, 47, 47, 53, 64, 68, 65, 61, 54, 46, 55, 75, 93, 99, 82, 62, 55, 52, 50, 52, 60, 60, 54, 61, 63, 50, 49, 58, 59, 55, 51, 44, 43, 51, 52, 45, 42, 38, 34, 41, 45, 39, 48, 52, 51, 60, 59, 55, 52, 49, 41, 56, 67, 86, 97, 89, 72, 62, 53, 47, 46, 51, 54, 48, 45, 53, 57, 56, 54, 46, 50, 51, 43, 44, 45, 47, 54, 51, 51, 43, 34, 36, 37, 33, 37, 34, 38, 46, 46, 50, 50, 49, 41, 33, 41, 42, 58, 73, 85, 88, 67, 66, 65, 45, 59, 55, 46, 44, 44, 50, 45, 55, 52, 54, 52, 40, 53, 52, 54, 50, 40, 39, 39, 46, 43, 43, 37, 30, 31, 29, 31, 28, 30, 29, 35, 38, 37, 39, 34, 37, 37, 40, 38, 37, 45, 65, 77, 87, 87, 66, 73, 64, 55, 49, 52, 51, 48, 46, 38, 40, 37, 45, 47, 54, 48, 47, 33, 41, 43, 43, 40, 37, 29, 30, 31, 40, 38, 34, 30, 26, 24, 24, 26, 25, 26, 28, 31, 35, 36, 38, 40, 36, 38, 36, 37, 37, 39, 35, 43, 59, 63, 61, 58, 65, 61, 51, 51, 40, 41, 38, 42, 43, 36, 35, 31, 36, 37, 39, 39, 39, 40, 40, 32, 30, 37, 37, 35, 35, 32, 25, 23, 20, 21, 27, 26, 23, 21, 21, 19, 18, 20, 21, 17, 17, 17, 16, 14, 13, 14, 13, 13, 14, 15, 13, 13, 13, 12, 10, 10, 15, 20, 20, 17, 14, 12, 12, 10, 9, 9, 7, 6, 5, 5, 4, 4, 4, 3, 3, 2, 2, 1, 1, 1, 0];
-const R_INI = 0.2, R_FIN = 6.4;
-const CUMR = (() => { const c = [0]; ENV_RULETA.forEach((v) => c.push(c[c.length - 1] + Math.pow(v / 99, 0.7))); return c; })();
-function cumR(t) { const x = Math.max(0, Math.min(ENV_RULETA.length, t / PASO_ENV)), i = Math.floor(x); return i >= ENV_RULETA.length ? CUMR[ENV_RULETA.length] : CUMR[i] + (CUMR[i + 1] - CUMR[i]) * (x - i); }
-const progR = (t) => cl((cumR(t) - cumR(R_INI)) / (cumR(R_FIN) - cumR(R_INI)));
-const envR = (t) => { const i = Math.max(0, Math.min(ENV_RULETA.length - 1, Math.round(t / PASO_ENV))); return ENV_RULETA[i] / 99; };
-function tiempoDeProg(q) { let a = R_INI, b = R_FIN; for (let k = 0; k < 24; k++) { const m = (a + b) / 2; if (progR(m) < q) a = m; else b = m; } return (a + b) / 2; }
-const sua2 = (u) => sua(cl(u));
-
-// Versión 1: el mazo pasa a la izquierda de la pantalla y de ahí se abre un medio arco: cada carta gira desde el mazo hasta su lugar, una tras otra, a ritmo del sonido
-function verArco(n, cw, H, Hs, disp) {
-  const sc = Math.min(0.72, (Hs / 2 - 12) / (0.92 * H));
-  const px = -disp * 0.3, ty = -0.42 * H, FLYC = 0.62;
-  const ang = (s) => 6 + (s * 166) / (n - 1);
-  const dep = Array.from({ length: n }, (_, s) => tiempoDeProg(((s + 0.15) / n) * 0.96));
-  const pose = (i, t) => {
-    const s = n - 1 - i, q = sua(cl((t - dep[s]) / FLYC));
-    return TF(px, ty - i * 1.6 * (1 - q), ang(s) * q, sc, sc);
-  };
-  return { origen: '50% 92%', pre: true, pose, fin: (s) => TF(px, ty, ang(s), sc, sc), ini: (i) => TF(px, ty - i * 1.6, 0, sc, sc) };
-}
-// Versión 2: todas las cartas pasan de una mano a la otra en un chorro en arco; salen más seguido cuando el sonido es fuerte y más espaciadas cuando se apaga
-function verCascada(n, cw, H, Hs, disp) {
-  const sx = Math.min(80, disp * 0.2), ty = 62, FLYC = 0.5;
-  const dep = Array.from({ length: n }, (_, s) => tiempoDeProg(((s + 0.2) / n) * 0.97));
-  const aterriza = (s) => ({ x: sx, y: ty - s * 1.6, r: ((s * 37) % 5) - 2 });
-  const pose = (i, t, P, en) => {
-    const s = n - 1 - i, u = cl((t - dep[s]) / FLYC), e = sua(u), A = aterriza(s);
-    if (u <= 0) return TF(-sx, -ty - i * 1.6, 0, 1, 1);
-    const x = lerp(-sx, A.x, e), y = lerp(-ty - i * 1.6, A.y, e) - 130 * Math.sin(Math.PI * e);
-    return TF(x, y, 24 * Math.sin(Math.PI * e) + A.r * e, 1, 1);
-  };
-  return { origen: '', pre: true, pose, fin: (s) => { const A = aterriza(s); return TF(A.x, A.y, A.r, 1, 1); }, ini: (i) => TF(-sx, -ty - i * 1.6, 0, 1, 1) };
-}
-async function abrirMazo(esc, g) {
-  const hojas = [...esc.children], n = hojas.length;
-  const cw = anchoHoja(), H = (cw * 88) / 63;
-  const disp = Math.min(window.innerWidth - 24, 400), Hs = esc.clientHeight || 380;
-  const dis = azar(2) === 0 ? verArco(n, cw, H, Hs, disp) : verCascada(n, cw, H, Hs, disp);
-  const pila = (i) => TF(0, -i * 1.6, 0, 1, 1);
-  hojas.forEach((c, i) => { c.style.transformOrigin = dis.origen; c.style.zIndex = 20 + (n - 1 - i); });
-  if (dis.pre) {
-    await Promise.all(hojas.map((c, i) => animaFija(c, [pila(i), dis.ini(i)], 380, 0, 'ease-out')));
-    if (g !== genBaraje) return false;
-  }
-  sonar('ruleta');
-  const t0 = performance.now();
-  await new Promise((resolve) => {
-    const cuadro = () => {
-      if (g !== genBaraje) return resolve();
-      const t = (performance.now() - t0) / 1000 - LATENCIA;
-      if (t >= 6.95) return resolve();
-      const P = progR(t), en = envR(t);
-      hojas.forEach((c, i) => { c.style.transform = dis.pose(i, t, P, en); });
-      requestAnimationFrame(cuadro);
-    };
-    requestAnimationFrame(cuadro);
-  });
-  if (g !== genBaraje) return false;
-  hojas.forEach((c, i) => { c.style.transform = dis.fin(n - 1 - i); });
-  try { SND.ruleta.pause(); } catch (_) {}
-  sonar('whoosh');
-  await Promise.all(hojas.map((c, i) => { const s = n - 1 - i; return animaFija(c, [dis.fin(s), pila(i)], 650, s * 25, 'cubic-bezier(.4,0,.2,1)'); }));
-  hojas.forEach((c, i) => { c.style.transformOrigin = ''; c.style.zIndex = i * 4; c.style.transform = `translate(0, ${-i * 1.6}px) rotate(0deg)`; });
-  if (g !== genBaraje) return false;
-  await espera(250);
-  return g === genBaraje;
-}
 async function correrBaraje(esc, g) {
   let hojas = [...esc.children];
   const n = hojas.length, cw = anchoHoja();
@@ -427,7 +344,7 @@ async function correrBaraje(esc, g) {
 }
 function cancelarBaraje() {
   genBaraje++; barajando = false;
-  try { SND.barajar.pause(); SND.ruleta.pause(); } catch (_) {}
+  try { SND.barajar.pause(); } catch (_) {}
 }
 function armarBaraje() {
   construirPila($('#escena-baraje'));
@@ -463,11 +380,8 @@ async function barajeoInicial() {
   if (!hojas) return;
   esc.style.transition = 'opacity .25s'; esc.style.opacity = '0';
   cont.querySelectorAll('.naipe').forEach((n, i) => { n.style.transitionDelay = i * 70 + 'ms'; });
-  SND.caida.volume = 1; sonar('caida');
+  sonar('caida'); // las 6 cartas caen una sobre otra y quedan listas para escoger
   cont.classList.remove('barajando');
-  cont.querySelectorAll('.naipe').forEach((n, i) => { // cada carta cae sobre la anterior al ritmo del sonido
-    n.animate([{ translate: '0 -80px', scale: '1.12', opacity: 0 }, { translate: '0 0', scale: '1', opacity: 1 }], { duration: 340, delay: i * 110, easing: 'cubic-bezier(.3,.8,.4,1)', fill: 'backwards' });
-  });
   setTimeout(() => { esc.remove(); cont.querySelectorAll('.naipe').forEach((n) => { n.style.transitionDelay = ''; }); }, 700);
 }
 
