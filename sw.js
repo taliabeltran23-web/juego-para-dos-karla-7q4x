@@ -1,4 +1,4 @@
-const V = 'jpd-v50';
+const V = 'jpd-v51';
 const BASE = ['./', 'index.html', 'app.css', 'app.js', 'manifest.webmanifest', 'fonts/Playball-Regular.ttf', 'fonts/Niconne-Regular.ttf',
   'icons/icon-192.png', 'icons/icon-512.png', 'assets/audio/whoosh.mp3', 'assets/audio/campanitas.wav', 'assets/audio/barajar.mp3', 'assets/audio/caida.mp3', 'assets/audio/elegir.mp3', 'assets/trazo.png', 'assets/audio/jackpot.mp3',
   'assets/cartas/portada.webp', 'assets/cartas/patronaje.webp',
@@ -14,7 +14,7 @@ self.addEventListener('fetch', (e) => {
   const guarda = (res) => { if (res.ok && res.status === 200) { const c = res.clone(); caches.open(V).then((ca) => ca.put(r, c)); } return res; };
   if (codigo) {
     // el código siempre se pide primero a la red (así las actualizaciones llegan); sin internet usa la copia
-    e.respondWith(fetch(r).then(guarda).catch(() => caches.match(r, { ignoreSearch: true }).then((h) => h || caches.match('index.html'))));
+    e.respondWith(fetch(r, { cache: 'no-cache' }).then(guarda).catch(() => caches.match(r, { ignoreSearch: true }).then((h) => h || caches.match('index.html'))));
   } else {
     // imágenes, audio y videos: primero la copia guardada
     e.respondWith(caches.match(r, { ignoreSearch: true }).then((hit) => hit || fetch(r).then(guarda)));

@@ -207,3 +207,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .fk-adjunto .fk-video { width: 86px; height: 56px; }
 .fk-ok { position: absolute; left: 50%; top: 52%; transform: translate(-50%, 10px); background: #222; color: #fff; padding: 12px 22px; border-radius: 24px; opacity: 0; transition: all .4s; }
 .fk-ok.ver { opacity: 1; transform: translate(-50%, 0); }
+
+/* el aro dorado del foco late para que se note qué botón se nombra */
+.tuto-foco { animation: aro 1s ease-in-out infinite; }
+@keyframes aro { 0%, 100% { box-shadow: 0 0 0 9999px rgba(30,0,10,.72), 0 0 0 3px #C9A24B; } 50% { box-shadow: 0 0 0 9999px rgba(30,0,10,.72), 0 0 0 10px rgba(201,162,75,.55); } }

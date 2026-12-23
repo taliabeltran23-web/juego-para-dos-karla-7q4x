@@ -633,18 +633,20 @@ $('#b-guardar').addEventListener('click', async () => {
 
 /* ================= Arranque ================= */
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 }
 /* ---- Tutorial: va antes del apodo, usa datos de mentira y recorre toda la aplicación ---- */
 const VOZ = {
   '01a': 'Bienvenidos a Juego solo para dos. Te voy a mostrar, paso a paso, cómo se juega.',
   '02a': 'Cuando termine este recorrido, te pediré un apodo. Aparecerá aquí arriba, y podrás cambiarlo cuando quieras, tocándolo.',
-  '03a': 'Toca Baraja de cartas. Hay dos formas de escoger tu carta. La primera se llama Escojo yo.',
-  '03b': 'Las seis cartas caen una sobre otra, y tú tocas la que quieras. Ninguna deja ver qué esconde.',
-  '04a': 'La carta sale y muestra su carátula. Aquí la ves borrosa, solo para esta demostración. Después de unos segundos, se voltea.',
+  '03a': 'Toca Baraja de cartas.',
+  '03c': 'Al hacer clic, se abren dos opciones. La primera se llama Escojo yo.',
+  '03b': 'Las seis cartas caen una sobre otra, y tú tocas la que quieras.',
+  '04a': 'La carta sale y muestra su carátula. Aquí la ves borrosa, pero eso es solo en el tutorial: cuando juegues de verdad, la verás completa. Después de unos segundos, se voltea.',
   '04b': 'Y al tocar Revelar, aparecen las instrucciones.',
   '04c': 'Las instrucciones también salen borrosas, solo en el tutorial. Cuando juegues de verdad, las leerás completas.',
-  '05a': 'La segunda forma es Barajar. Tocas el botón, y el azar escoge la carta por ti.',
+  '05a': 'La segunda opción es Barajar.',
+  '05c': 'Tocas el botón, y el azar escoge la carta por ti.',
   '05b': 'Y la carta que salga, es la que se juega.',
   '06a': 'Al volver al inicio, tu carta queda guardada en este recuadro. Tócala para volver a verla.',
   '07a': 'Ahora, Enviar invitación.',
@@ -666,8 +668,8 @@ const PASOS = [
   { run: async (v, w, d) => { demo(); ir('inicio'); caja('abajo'); await d('01a'); } },
   { run: async (v, w, d) => { demo(); ir('inicio'); await w(450); foco($('#b-nombre')); await d('02a'); } },
   { run: async (v, w, d) => {
-    demo(); ir('inicio'); await w(450); foco($('#b-baraja')); await d('03a'); foco(null);
-    ir('baraja'); await w(7700);                                    // aquí suena el barajado: la voz calla
+    demo(); ir('inicio'); await w(450); foco($('#b-baraja')); await d('03a'); await d('03c'); foco(null);
+    await tocar($('#b-baraja'), w); caja('abajo'); await w(7700);                                    // aquí suena el barajado: la voz calla
     await d('03b');
     const nz = $$('#mazo .naipe')[3]; await tocar(nz.querySelector('.borde'), w);
   } },
@@ -678,8 +680,8 @@ const PASOS = [
     caja('arriba'); await d('04c');
   } },
   { run: async (v, w, d) => {
-    demo(); ir('baraja'); caja('abajo'); await w(900); await tocar($('#m-barajar'), w); await w(500);
-    foco($('#b-barajar')); await d('05a'); foco(null); await tocar($('#b-barajar'), w);
+    demo(); ir('baraja'); caja('abajo'); await w(900); foco($('#m-barajar')); await d('05a'); foco(null); await tocar($('#m-barajar'), w); await w(500);
+    foco($('#b-barajar')); await d('05c'); foco(null); await tocar($('#b-barajar'), w);
     await w(8600); await d('05b');                                  // barajado y jackpot: la voz calla; luego sale la carta
   } },
   { run: async (v, w, d) => { demo(true); ir('inicio'); caja('abajo'); await w(450); foco($('#b-mini')); await d('06a'); } },
