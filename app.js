@@ -395,7 +395,6 @@ async function abrirMazo(esc, g) {
   return g === genBaraje;
 }
 async function correrBaraje(esc, g) {
-  if (!(await abrirMazo(esc, g))) return null;
   let hojas = [...esc.children];
   const n = hojas.length, cw = anchoHoja();
   const jt = Array.from({ length: n }, () => jit(6));
