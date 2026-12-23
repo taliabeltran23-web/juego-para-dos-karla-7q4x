@@ -233,13 +233,16 @@ function cambiarModo(m) {
 /* ---- Barajar: dos montones que se entrelazan; el movimiento sigue al sonido (rápido al principio, frenando al final) ---- */
 let barajando = false, genBaraje = 0;
 const NHOJAS = 14;
-const RONDAS = [650, 720, 850, 1050, 1350, 1800]; // ms por ronda: la ruleta va frenando igual que el audio
+// Momentos de sonido del audio de barajar (segundos): las cartas SOLO se mueven mientras suena; en los silencios quedan quietas
+const TOMAS = [[0.05, 1.68], [2.06, 4.25], [4.73, 6.80]];
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 function mueve(el, a, b, dur, delay = 0, ease = 'cubic-bezier(.3,.7,.3,1)') {
-  return el.animate([{ transform: a }, { transform: b }], { duration: dur, delay, fill: 'forwards', easing: ease }).finished;
+  return el.animate([{ transform: a }, { transform: b }], { duration: Math.max(1, dur), delay, fill: 'forwards', easing: ease }).finished;
 }
 function jit(k) { return (azar(1000) / 1000 - 0.5) * k; }
 function anchoHoja() { return Math.min(window.innerWidth * 0.5, 210); }
+const posH = (i, x = 0, y = 0, r = 0, e = 1) => `translate(${x}px, ${-i * 1.6 + y}px) rotate(${r}deg) scale(${e})`;
+const actual_ = (h) => getComputedStyle(h).transform;
 function construirPila(esc) {
   esc.innerHTML = '';
   const cw = anchoHoja();
@@ -252,35 +255,93 @@ function construirPila(esc) {
     esc.appendChild(d);
   }
 }
+// Cada estilo recibe la pila (de abajo hacia arriba), la duración que dura el sonido, y devuelve la pila en su nuevo orden
+const ESTILOS = [
+  // 1) barajada de puente: se parte en dos montones y se entrelazan carta con carta
+  async function riffle(h, T, g) {
+    const cw = anchoHoja(), n = h.length, m = n / 2;
+    const izq = h.slice(0, m), der = h.slice(m);
+    await Promise.all([
+      ...izq.map((c, i) => mueve(c, actual_(c), posH(i, -cw * 0.62, jit(6), -7 + jit(2)), T * 0.3)),
+      ...der.map((c, i) => mueve(c, actual_(c), posH(i, cw * 0.62, jit(6), 7 + jit(2)), T * 0.3)),
+    ]);
+    if (g !== genBaraje) return h;
+    const orden = []; for (let i = 0; i < m; i++) orden.push(izq[i], der[i]);
+    orden.forEach((c, k) => { c.style.zIndex = k; });
+    const paso = (T * 0.4) / n;
+    await Promise.all(orden.map((c, k) => {
+      const lado = izq.includes(c) ? -1 : 1;
+      return c.animate([{ transform: actual_(c) }, { transform: posH(k, lado * cw * 0.2 + jit(8), -30, lado * 3 + jit(2)), offset: 0.5 }, { transform: posH(k, jit(3), 0, jit(1.6)) }],
+        { duration: T * 0.3, delay: k * paso, fill: 'forwards', easing: 'ease-out' }).finished;
+    }));
+    return orden;
+  },
+  // 2) barajada "de mano": se sacan paquetes de arriba y se van pasando abajo
+  async function manoAMano(h, T, g) {
+    const cw = anchoHoja(), paquetes = [];
+    const copia = h.slice();
+    while (copia.length) paquetes.push(copia.splice(Math.max(0, copia.length - 3 - azar(2)), 4));
+    const por = T / paquetes.length;
+    let resto = h.slice(), nuevo = [];
+    for (const p of paquetes) {
+      if (g !== genBaraje) return h;
+      resto = resto.filter((c) => !p.includes(c));
+      await Promise.all(p.map((c, i) => mueve(c, actual_(c), posH(i, cw * 0.7, -50 - i * 3, 9 + jit(3)), por * 0.5)));
+      nuevo = p.concat(nuevo);
+      nuevo.forEach((c, k) => { c.style.zIndex = k; });
+      await Promise.all([
+        ...p.map((c) => mueve(c, actual_(c), posH(nuevo.indexOf(c), jit(3), 0, jit(1.5)), por * 0.5)),
+        ...resto.map((c, k) => mueve(c, actual_(c), posH(nuevo.length + k, jit(2), 0, jit(1)), por * 0.4)),
+      ]);
+    }
+    return nuevo.concat(resto).length === h.length ? nuevo.concat(resto) : h;
+  },
+  // 3) cortes: la mitad de arriba se levanta, gira a un lado y se coloca debajo (dos veces)
+  async function cortes(h, T, g) {
+    const cw = anchoHoja();
+    let orden = h.slice();
+    for (let v = 0; v < 2; v++) {
+      if (g !== genBaraje) return orden;
+      const m = Math.floor(orden.length / 2) + azar(3) - 1;
+      const abajo = orden.slice(0, m), arriba = orden.slice(m);
+      await Promise.all(arriba.map((c, i) => mueve(c, actual_(c), posH(i, (v ? -1 : 1) * cw * 0.75, -40, (v ? -1 : 1) * 12), T * 0.22)));
+      orden = arriba.concat(abajo);
+      orden.forEach((c, k) => { c.style.zIndex = k; });
+      await Promise.all(orden.map((c, k) => mueve(c, actual_(c), posH(k, jit(3), 0, jit(1.5)), T * 0.25)));
+    }
+    return orden;
+  },
+  // 4) abanico: las cartas se abren en arco y se recogen mezcladas
+  async function abanico(h, T, g) {
+    const cw = anchoHoja(), n = h.length;
+    await Promise.all(h.map((c, i) => {
+      const u = i / (n - 1) - 0.5;
+      return mueve(c, actual_(c), `translate(${u * cw * 1.5}px, ${Math.abs(u) * 40 - 10 - i * 0.2}px) rotate(${u * 62}deg)`, T * 0.45);
+    }));
+    if (g !== genBaraje) return h;
+    const nuevo = mezclar(h);
+    nuevo.forEach((c, k) => { c.style.zIndex = k; });
+    await Promise.all(nuevo.map((c, k) => mueve(c, actual_(c), posH(k, jit(3), 0, jit(1.6)), T * 0.4, k * 12)));
+    return nuevo;
+  },
+];
+// Todas las barajadas del audio se hacen, cada una con un estilo distinto y en orden aleatorio (sin repetir hasta agotarlos)
 async function correrBaraje(esc, g) {
   let hojas = [...esc.children];
-  const cw = anchoHoja();
-  const pos = (i, x = 0, y = 0, r = 0) => `translate(${x}px, ${-i * 1.6 + y}px) rotate(${r}deg)`;
-  sonar('barajar'); // el audio arranca con el primer movimiento
-  for (const T of RONDAS) {
-    const n = hojas.length, m = n / 2;
-    const izq = hojas.slice(0, m), der = hojas.slice(m);
-    await Promise.all([
-      ...izq.map((h, i) => mueve(h, getComputedStyle(h).transform, pos(i, -cw * 0.62, jit(6), -7 + jit(2)), T * 0.3)),
-      ...der.map((h, i) => mueve(h, getComputedStyle(h).transform, pos(i, cw * 0.62, jit(6), 7 + jit(2)), T * 0.3)),
-    ]);
+  const t0 = performance.now();
+  sonar('barajar');
+  let turno = [];
+  for (const [ini, fin] of TOMAS) {
+    const hasta = t0 + fin * 1000;
+    const desde = t0 + ini * 1000;
+    if (desde > performance.now()) await espera(desde - performance.now());
     if (g !== genBaraje) return null;
-    const orden = [];
-    for (let i = 0; i < m; i++) { orden.push(izq[i], der[i]); }
-    orden.forEach((h, k) => { h.style.zIndex = k; });
-    const paso = (T * 0.35) / n;
-    await Promise.all(orden.map((h, k) => {
-      const lado = izq.includes(h) ? -1 : 1;
-      return h.animate([
-        { transform: getComputedStyle(h).transform },
-        { transform: pos(k, lado * cw * 0.2 + jit(8), -30, lado * 3 + jit(2)), offset: 0.5 },
-        { transform: pos(k, jit(3), 0, jit(1.6)) },
-      ], { duration: T * 0.35, delay: k * paso, fill: 'forwards', easing: 'ease-out' }).finished;
-    }));
+    if (!turno.length) turno = mezclar(ESTILOS);
+    const estilo = turno.pop();
+    hojas = await estilo(hojas, Math.max(300, hasta - performance.now()), g);
     if (g !== genBaraje) return null;
-    hojas = orden;
+    if (hasta > performance.now()) await espera(hasta - performance.now()); // en el silencio las cartas quedan quietas
   }
-  await espera(150);
   return g === genBaraje ? hojas : null;
 }
 function cancelarBaraje() {
