@@ -766,7 +766,7 @@ async function escenaWhatsapp(w, d) {
   f.querySelector('.fk-pag').innerHTML = `<video class="fk-pvideo" src="assets/video/tutorial.mp4" playsinline></video>`;
   const vid = f.querySelector('.fk-pvideo');
   await new Promise((fin) => {   // la voz calla mientras suena el video
-    const t = setTimeout(fin, 12000); vid.onended = () => { clearTimeout(t); fin(); };
+    const t = setTimeout(fin, 15000); vid.onended = () => { clearTimeout(t); fin(); };
     vid.play().catch(() => { vid.muted = true; vid.play().catch(fin); });
   });
   await w(200);
