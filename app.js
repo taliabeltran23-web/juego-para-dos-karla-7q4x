@@ -302,14 +302,46 @@ const ESTILOS = [
       const k = 10, r = n - 1 - i;
       if (i < n - k) { let sub = 0; for (let q = 0; q < k; q++) sub += win(q, p, k, 3); const idx = i + sub; poner(c, idx, 0, 0, 0, Math.round(idx * 4)); return; }
       const u = win(r, p, k, 3), s2 = Math.sin(Math.PI * u), idx = lerp(i, f[i], u);
-      poner(c, idx, cw * 0.55 * s2, -14 * s2, 8 * s2, u <= 0 ? i * 4 : u >= 1 ? f[i] * 4 : u > 0.5 ? 0 : 300 + r);
+      poner(c, idx, cw * 0.40 * s2, -14 * s2, 8 * s2, u <= 0 ? i * 4 : u >= 1 ? f[i] * 4 : u > 0.5 ? 0 : 300 + r);
+    } },
+  // ---- Las versiones de antes, readaptadas al riffle del audio: ahora cada paquete o carta se mueve cuando le toca, siguiendo el volumen ----
+  { nombre: 'mano', // paquetes de 3 cartas de arriba que pasan, uno tras otro, a otro montón
+    plan: (n) => Array.from({ length: n }, (_, i) => n - 1 - i),
+    pose(c, i, p, cw, f, n) {
+      const off = cw * 0.3, ab = sua(p / 0.08), ce = sua((p - 0.9) / 0.1), pm = cl((p - 0.08) / 0.82), J = Math.ceil(n / 3), jj = Math.floor((n - 1 - i) / 3);
+      const u = win(jj, pm, J, 1.6), sen = Math.sin(Math.PI * u);
+      const x = u <= 0 ? -off * ab : u >= 1 ? off * (1 - ce) : lerp(-off, off, u);
+      poner(c, lerp(i, f[i], u), x, -52 * sen, 10 * sen, u > 0 && u < 1 ? 300 + f[i] : Math.round(lerp(i, f[i], u) * 4));
+    } },
+  { nombre: 'corte-abajo', // la mitad de arriba se levanta a un lado y sus cartas van cayendo, una a una, debajo de la otra mitad
+    plan: (n) => { const m = Math.floor(n / 2); return Array.from({ length: n }, (_, i) => (i >= m ? i - m : i + (n - m))); },
+    pose(c, i, p, cw, f, n) {
+      const m = Math.floor(n / 2), off = cw * 0.34, ab = sua(p / 0.12), pm = cl((p - 0.12) / 0.88), k = n - m;
+      if (i < m) { let sub = 0; for (let q = 0; q < k; q++) sub += win(q, pm, k, 3); const idx = i + sub; poner(c, idx, 0, 0, 0, Math.round(idx * 4)); return; }
+      const u = win(n - 1 - i, pm, k, 3), sen = Math.sin(Math.PI * u);
+      poner(c, lerp(i, f[i], u), lerp(off * ab, 0, u), lerp(-34 * ab, 0, u) - 40 * sen, lerp(8 * ab, 0, u), u <= 0 ? i * 4 + 100 : u >= 1 ? f[i] * 4 : u > 0.5 ? 0 : 300 + i);
+    } },
+  { nombre: 'corte-arriba', // la mitad de abajo se saca a un lado y sus cartas van cayendo, una a una, encima de la otra mitad
+    plan: (n) => { const m = Math.floor(n / 2); return Array.from({ length: n }, (_, i) => (i >= m ? i - m : i + (n - m))); },
+    pose(c, i, p, cw, f, n) {
+      const m = Math.floor(n / 2), off = cw * 0.34, ab = sua(p / 0.12), pm = cl((p - 0.12) / 0.88);
+      if (i >= m) { const idx = lerp(i, i - m, ab); poner(c, idx, 0, 0, 0, Math.round(idx * 4)); return; }
+      const u = win(i, pm, m, 3), sen = Math.sin(Math.PI * u);
+      poner(c, lerp(i, f[i], u), lerp(-off * ab, 0, u), lerp(-34 * ab, 0, u) - 40 * sen, lerp(-8 * ab, 0, u), u > 0 && u < 1 ? 300 + i : Math.round(lerp(i, f[i], u) * 4) + (u <= 0 ? 0 : 0));
+    } },
+  { nombre: 'abanico', // las cartas se abren en abanico una a una y se recogen, una a una, en otro orden
+    plan: (n) => mezclar(Array.from({ length: n }, (_, i) => i)),
+    pose(c, i, p, cw, f, n) {
+      const u = i / (n - 1) - 0.5, p1 = cl(p / 0.5), p2 = cl((p - 0.5) / 0.5), s1 = win(i, p1, n, 4), s2 = win(f[i], p2, n, 4);
+      const fx = u * cw * 0.5, fy = Math.abs(u) * 34 - 10, fr = u * 50;
+      poner(c, lerp(i, f[i], s2), lerp(fx * s1, 0, s2), lerp(fy * s1, 0, s2), lerp(fr * s1, 0, s2), s2 > 0 && s2 < 1 ? 300 + f[i] : Math.round(lerp(i, f[i], s2) * 4) + (s1 > 0 && s2 <= 0 ? 10 : 0));
     } },
 ];
 // Las tres barajadas del audio, cada una con un estilo distinto en orden aleatorio; en los silencios las cartas quedan quietas
 async function correrBaraje(esc, g) {
   let hojas = [...esc.children];
   const n = hojas.length, cw = anchoHoja();
-  const estilos = mezclar(ESTILOS);
+  const estilos = mezclar(ESTILOS).slice(0, TOMAS_B.length); // cada vez salen 3 estilos distintos, en orden al azar, de los 7 disponibles
   const t0 = performance.now();
   sonar('barajar');
   const esperaHasta = async (seg) => { const d = seg * 1000 - (performance.now() - t0); if (d > 0) await espera(d); };
