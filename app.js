@@ -320,25 +320,45 @@ function animaFija(el, kf, dur, delay, ease) {
 // Instantes (s) de los golpes de la ruleta, medidos con librosa en ruleta.mp3: 0,57 · 1,04 · 1,80 · 2,63 · 3,52 · 4,49 · 5,56 · 6,76 (cada vez más espaciados, como una ruleta que frena).
 // Cada carta cae en un golpe, y entre golpe y golpe cae otra, hasta las 14.
 const GOLPES_RULETA = [0.57, 0.80, 1.04, 1.42, 1.80, 2.21, 2.63, 3.07, 3.52, 4.00, 4.49, 5.02, 5.56, 6.16];
+// Dos formas de sacar el mazo (del video de referencia): 1) abanico circular, todas las cartas giran desde un mismo punto; 4) casita de cartas. Se elige una al azar.
+const TF = (x, y, r, sx, sy) => `translate(${x}px, ${y}px) rotate(${r}deg) scale(${sx}, ${sy})`;
+function disenoCirculo(n, cw, H, Hs, disp) {
+  const sc = Math.min(1, (disp - 20) / (2 * 0.8 * H * 0.9));
+  const Y = -0.10 * H;
+  return { origen: '50% 80%', fin: (s) => TF(0, Y, -120 + (240 * s) / (n - 1), sc, sc), medio: (s) => TF(0, Y - 30, -120 + (240 * s) / (n - 1) * 0.5 - 30, sc, sc) };
+}
+function disenoCasita(n, cw, H, Hs, disp) {
+  const al = 16, sa = Math.sin((al * Math.PI) / 180), ca = Math.cos((al * Math.PI) / 180);
+  const sW = (disp - 16) / (6 * H * sa + (1.1 + ca) * cw);
+  const sH = (Hs - 14) / ((2 * ca + 1) * H);
+  const sc = Math.min(0.5, sW, sH), h = H * sc, w = cw * sc;
+  const sp = 2 * h * sa + 0.55 * w, grosor = 7;
+  const B = Hs / 2 - 8, apex1 = B - h * ca, apex2 = apex1 - 6 - h * ca;
+  const f1 = [-sp, 0, sp], f2 = [-sp / 2, sp / 2];
+  const P = [];
+  const marco = (fx, base) => { P.push(TF(fx - (h * sa) / 2, base - (h * ca) / 2, al, sc, sc)); P.push(TF(fx + (h * sa) / 2, base - (h * ca) / 2, -al, sc, sc)); };
+  const plano = (x, y) => P.push(TF(x, y, 90, grosor / cw, sp / H));
+  f1.forEach((fx) => marco(fx, B));
+  plano(-sp / 2, apex1 - 3); plano(sp / 2, apex1 - 3);
+  f2.forEach((fx) => marco(fx, apex1 - 6));
+  plano(0, apex2 - 3);
+  P.push(TF(0, apex2 - 6 - h / 2, 0, sc, sc));
+  return { origen: '', fin: (s) => P[s], medio: (s) => P[s].replace(/translate\(([-\d.]+)px, ([-\d.]+)px\)/, (m, x, y) => `translate(${x}px, ${+y - 60}px)`) };
+}
 async function abrirMazo(esc, g) {
   const hojas = [...esc.children], n = hojas.length;
-  const cw = anchoHoja();
-  const disp = Math.min(window.innerWidth - 24, 400);
-  const paso = Math.max(10, (disp - cw) / (n - 1));
-  const FLY = 380;
-  const pila = (i) => `translate(0px, ${-i * 1.6}px) rotate(0deg)`;
-  // abanico de casino: una carta al lado de otra, cada una sobre la anterior, formando un arco
-  const puesto = (s) => { const u = s / (n - 1) - 0.5; return `translate(${u * paso * (n - 1)}px, ${4 * u * u * 30 + 6}px) rotate(${u * 26}deg)`; };
-  hojas.forEach((c, i) => { c.style.zIndex = i; });
+  const cw = anchoHoja(), H = (cw * 88) / 63;
+  const disp = Math.min(window.innerWidth - 24, 400), Hs = esc.clientHeight || 380;
+  const dis = azar(2) === 0 ? disenoCirculo(n, cw, H, Hs, disp) : disenoCasita(n, cw, H, Hs, disp);
+  const FLY = 420;
+  const pila = (i) => TF(0, -i * 1.6, 0, 1, 1);
+  hojas.forEach((c) => { c.style.transformOrigin = dis.origen; });
   sonar('ruleta');
   const t0 = performance.now();
   const trabajos = hojas.map((c, i) => {
-    const s = n - 1 - i; // la de arriba del mazo se lanza primero y queda a la izquierda; las siguientes se apoyan encima
+    const s = n - 1 - i; // la de arriba del mazo sale primero
     c.style.zIndex = 20 + s;
-    const u = s / (n - 1) - 0.5;
-    const medio = `translate(${u * paso * (n - 1) * 0.5}px, -70px) rotate(${u * 12 - 8}deg)`;
-    const delay = Math.max(0, GOLPES_RULETA[s] * 1000 - FLY);
-    return animaFija(c, [pila(i), medio, puesto(s)], FLY, delay, 'cubic-bezier(.25,.7,.3,1)');
+    return animaFija(c, [pila(i), dis.medio(s), dis.fin(s)], FLY, Math.max(0, GOLPES_RULETA[s] * 1000 - FLY), 'cubic-bezier(.25,.7,.3,1)');
   });
   await Promise.all(trabajos);
   if (g !== genBaraje) return false;
@@ -347,9 +367,9 @@ async function abrirMazo(esc, g) {
   if (g !== genBaraje) return false;
   try { SND.ruleta.pause(); } catch (_) {}
   sonar('whoosh');
-  await Promise.all(hojas.map((c, i) => { const s = n - 1 - i; return animaFija(c, [puesto(s), pila(i)], 650, s * 25, 'cubic-bezier(.4,0,.2,1)'); }));
+  await Promise.all(hojas.map((c, i) => { const s = n - 1 - i; return animaFija(c, [dis.fin(s), pila(i)], 650, s * 25, 'cubic-bezier(.4,0,.2,1)'); }));
+  hojas.forEach((c, i) => { c.style.transformOrigin = ''; c.style.zIndex = i * 4; c.style.transform = `translate(0, ${-i * 1.6}px) rotate(0deg)`; });
   if (g !== genBaraje) return false;
-  hojas.forEach((c, i) => { c.style.zIndex = i * 4; c.style.transform = `translate(0, ${-i * 1.6}px) rotate(0deg)`; });
   await espera(250);
   return g === genBaraje;
 }
