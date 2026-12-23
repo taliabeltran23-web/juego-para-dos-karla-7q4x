@@ -668,17 +668,18 @@ const PASOS = [
   { run: async (v, w, d) => {
     demo(); ir('inicio'); await w(450); foco($('#b-baraja')); await d('03a'); foco(null);
     ir('baraja'); await w(7700);                                    // aquí suena el barajado: la voz calla
-    const nz = $$('#mazo .naipe')[3]; foco(nz); await d('03b'); foco(null); nz.click();
+    await d('03b');
+    const nz = $$('#mazo .naipe')[3]; await tocar(nz.querySelector('.borde'), w);
   } },
   { run: async (v, w, d) => {
     demo(true); ir('carta'); mostrarCarta(true); caja('arriba');
     await w(700); await d('04a'); await w(300); voltear(true); await w(1300);  // el volteo suena: la voz calla
-    foco($('#b-revelar')); await d('04b'); foco(null); $('#b-revelar').click(); await w(3500);  // campanitas y chispas: la voz calla
+    foco($('#b-revelar')); await d('04b'); foco(null); await tocar($('#b-revelar'), w); await w(3500);  // campanitas y chispas: la voz calla
     caja('arriba'); await d('04c');
   } },
   { run: async (v, w, d) => {
-    demo(); ir('baraja'); caja('abajo'); await w(900); $('#m-barajar').click(); await w(500);
-    foco($('#b-barajar')); await d('05a'); foco(null); $('#b-barajar').click();
+    demo(); ir('baraja'); caja('abajo'); await w(900); await tocar($('#m-barajar'), w); await w(500);
+    foco($('#b-barajar')); await d('05a'); foco(null); await tocar($('#b-barajar'), w);
     await w(8600); await d('05b');                                  // barajado y jackpot: la voz calla; luego sale la carta
   } },
   { run: async (v, w, d) => { demo(true); ir('inicio'); caja('abajo'); await w(450); foco($('#b-mini')); await d('06a'); } },
@@ -691,7 +692,8 @@ const PASOS = [
   { run: async (v, w, d) => { demo(true); E.enviada = true; ir('inicio'); caja('abajo'); await w(450); foco($('#b-reiniciar')); await d('10a'); } },
   { run: async (v, w, d) => { demo(true); E.enviada = true; ir('inicio'); caja('abajo'); await d('11a'); } },
 ];
-let tutoI = 0, tutoAudio = null, respaldoE = null, tokTuto = 0;
+let tutoI = 0, respaldoE = null, tokTuto = 0;
+const tutoAudio = new Audio();   // una sola voz, reutilizada: así el celular no la bloquea entre fragmentos
 const VOL0 = Object.fromEntries(Object.entries(SND).map(([k, a]) => [k, a.volume]));
 const foco = (el) => {
   const f = $('#tuto-foco');
@@ -700,6 +702,8 @@ const foco = (el) => {
   Object.assign(f.style, { display: 'block', left: r.left - 6 + 'px', top: r.top - 6 + 'px', width: r.width + 12 + 'px', height: r.height + 12 + 'px' });
   caja(r.top + r.height / 2 > window.innerHeight / 2 ? 'arriba' : 'abajo');
 };
+// muestra un toque (círculo dorado) sobre el elemento y luego lo pulsa: se ve quién toca qué
+async function tocar(el, w) { if ($('#falso').hidden) falsoMostrar(''); toque(el); await w(750); el.click(); }
 const caja = (pos) => $('.tuto-caja').classList.toggle('arriba', pos === 'arriba');
 // datos de mentira: nada de esto toca lo guardado de verdad
 function demo(conCarta = false, conDatos = false) {
@@ -775,17 +779,18 @@ function pasoTuto() {
   // d(id): la voz dice ese fragmento y la promesa termina cuando acaba de hablar
   const d = (id) => new Promise((res, rej) => {
     if (!vivo()) return rej('x');
-    if (tutoAudio) tutoAudio.pause();
+    tutoAudio.pause();
     $('#tuto-texto').textContent = VOZ[id];
     let hecho = false;
     const fin = () => { if (hecho) return; hecho = true; vivo() ? res() : rej('x'); };
-    const a = tutoAudio = new Audio(`assets/tutorial/${id}.mp3`);
+    const a = tutoAudio;
     a.onended = fin;
     a.onerror = () => setTimeout(fin, VOZ[id].length * 65);
+    a.src = `assets/tutorial/${id}.mp3`;
     a.play().catch(() => setTimeout(fin, VOZ[id].length * 65));
   });
   falsoOcultar(); foco(null); caja('abajo');
-  if (tutoAudio) tutoAudio.pause();
+  tutoAudio.pause();
   $('#tuto-sig').textContent = tutoI === PASOS.length - 1 ? 'Listo' : 'Siguiente';
   Promise.resolve().then(() => PASOS[tutoI].run(vivo, w, d)).catch((e) => { if (e !== 'x') console.error(e); });
 }
@@ -795,12 +800,14 @@ function iniciarTuto() {
   E = { nick: 'Tu apodo', card: null, revealed: false, enviada: false, lugar: '', fecha: '', hora: '', tutoVisto: true };
   videoBlob = null; videoDe = null;
   Object.entries(SND).forEach(([k, a]) => { a.volume = VOL0[k] * 0.45; });
-  document.body.classList.add('en-tuto'); $('#tuto').hidden = false; tutoI = 0; pasoTuto();
+  document.body.classList.add('en-tuto'); $('#tuto').hidden = false; tutoI = 0;
+  tutoAudio.muted = true; tutoAudio.src = 'assets/audio/whoosh.mp3'; const u = tutoAudio.play(); const des = () => { tutoAudio.pause(); tutoAudio.muted = false; pasoTuto(); };
+  if (u && u.then) u.then(des).catch(des); else des();
 }
 function cerrarTuto() {
   tokTuto++; falsoOcultar(); foco(null); cancelarBaraje(); clearTimeout(tCaratula); limpiarChispas(); $('#visor').hidden = true;
   document.body.classList.remove('en-tuto'); $('#tuto').hidden = true;
-  if (tutoAudio) tutoAudio.pause();
+  tutoAudio.pause();
   if (enTuto) { E = respaldoE; enTuto = false; }
   Object.entries(SND).forEach(([k, a]) => { a.volume = VOL0[k]; });
   videoBlob = null; videoDe = null;
