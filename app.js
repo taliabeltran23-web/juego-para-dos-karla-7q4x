@@ -510,7 +510,7 @@ async function compartir(canal) {
   if (!f) { aviso('El video aún está cargando o no está disponible. Intenta de nuevo en unos segundos.'); precargarVideo(E.card); return; }
   if (navigator.canShare && navigator.canShare({ files: [f] })) {
     try {
-      await navigator.share({ files: [f], text: texto, title: 'Juego para dos' });
+      await navigator.share({ files: [f], text: texto, title: 'Juego solo para dos' });
       marcarEnviada();
     } catch (e) {
       aviso(e && e.name === 'AbortError' ? 'Cancelaste el envío. No se mandó nada.' : 'No se pudo abrir el menú de enviar. Prueba "Guardar el video".');
@@ -545,7 +545,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 }
 /* ---- Tutorial con la voz de Lucas ---- */
 const PASOS = [
-  { id: '01-bienvenida', t: 'Bienvenidos a Juego para dos. Te voy a mostrar, paso a paso, cómo se juega.' },
+  { id: '01-bienvenida', t: 'Bienvenidos a Juego solo para dos. Te voy a mostrar, paso a paso, cómo se juega.' },
   { id: '02-nombre', sel: '#b-nombre', t: 'Escribe tu apodo. Aparece aquí, y puedes cambiarlo tocándolo.' },
   { id: '03-baraja', sel: '#b-baraja', t: 'Toca Baraja de cartas. Escoge tú la carta, o deja que las cartas se barajen y el azar decida.' },
   { id: '04-carta', t: 'La carta sale y se voltea, pero no puedes ver qué dice. Cuando estés lista, toca Revelar.' },

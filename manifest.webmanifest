@@ -1,6 +1,6 @@
 {
-  "name": "Juego para dos",
-  "short_name": "Juego para dos",
+  "name": "Juego solo para dos",
+  "short_name": "Juego solo para dos",
   "description": "Un juego hecho solo para dos.",
   "start_url": "./",
   "scope": "./",
