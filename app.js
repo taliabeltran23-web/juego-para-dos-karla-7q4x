@@ -384,12 +384,9 @@ $('#b-barajar').addEventListener('click', async () => {
   const esc = $('#escena-baraje');
   const hojas = await correrBaraje(esc, g);
   if (!hojas) return;
-  // Azar parejo: cada carta tiene la misma posibilidad en cada tirada. Solo se le suma un empujoncito (+40 % por cada tirada sin salir, hasta +320 %)
-  // a la que lleva más tiempo ausente, para que ninguna se quede sin salir demasiado. Nada obliga a que salgan las 6 antes de repetir.
-  const aus = E.ausente || {};
-  const pesos = CARTAS.filter((c) => c.id !== E.ultima).map((c) => ({ c, w: 1 + 0.4 * Math.min(aus[c.id] || 0, 8) }));
-  let r = (azar(100000) / 100000) * pesos.reduce((s, x) => s + x.w, 0);
-  const elegida = (pesos.find((x) => (r -= x.w) < 0) || pesos[pesos.length - 1]).c;
+  // Azar parejo: todas las cartas tienen exactamente la misma posibilidad (solo se excluye la que acaba de salir, para no repetirla dos veces seguidas)
+  const posibles = CARTAS.filter((c) => c.id !== E.ultima);
+  const elegida = posibles[azar(posibles.length)];
   const arriba = hojas[hojas.length - 1];
   sonar('elegir'); sonar('jackpot');
   await mueve(arriba, getComputedStyle(arriba).transform, `translate(0, ${-NHOJAS * 1.6 - 70}px) scale(1.18) rotate(-4deg)`, 520, 0, 'cubic-bezier(.2,.9,.3,1.1)');
@@ -417,7 +414,6 @@ async function barajeoInicial() {
 
 /* ================= Carta ================= */
 function sacarCarta(id) {
-  E.ausente = E.ausente || {}; CARTAS.forEach((c) => { E.ausente[c.id] = c.id === id ? 0 : (E.ausente[c.id] || 0) + 1; });
   E.card = id; E.ultima = id; E.revealed = false; E.enviada = false; E.lugar = E.fecha = E.hora = ''; guardar();
   ir('carta');
   mostrarCarta(true);
