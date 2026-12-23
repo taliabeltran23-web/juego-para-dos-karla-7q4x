@@ -221,9 +221,10 @@ function elegirManual(id, el) {
   el.classList.add('sale'); sonar('elegir');
   setTimeout(() => sacarCarta(id), 380);
 }
-$('#m-manual').addEventListener('click', () => cambiarModo('manual'));
+$('#m-manual').addEventListener('click', () => { if ($('#m-manual').classList.contains('activo')) return; armarMazo(); }); // al volver a «Escojo yo» se vuelve a barajar y las 6 cartas caen con su sonido
 $('#m-barajar').addEventListener('click', () => cambiarModo('barajar'));
 function cambiarModo(m) {
+  if ($('#m-manual').classList.contains('activo') === (m === 'manual')) return; // ya está en esa pestaña: no se reinicia nada
   cancelarBaraje(); $('#mazo').classList.remove('barajando'); $$('#mazo .escena-sobre').forEach((e) => e.remove());
   $('#m-manual').classList.toggle('activo', m === 'manual');
   $('#m-barajar').classList.toggle('activo', m === 'barajar');
@@ -383,8 +384,10 @@ $('#b-barajar').addEventListener('click', async () => {
   const esc = $('#escena-baraje');
   const hojas = await correrBaraje(esc, g);
   if (!hojas) return;
-  const posibles = CARTAS.filter((c) => c.id !== E.ultima);
-  const elegida = posibles[azar(posibles.length)];
+  // bolsa: salen las 6 cartas antes de que alguna se repita (y nunca la misma dos veces seguidas)
+  let bolsa = (E.bolsa || []).filter((id) => id !== E.ultima);
+  if (!bolsa.length) bolsa = CARTAS.map((c) => c.id).filter((id) => id !== E.ultima);
+  const elegida = CARTAS.find((c) => c.id === bolsa[azar(bolsa.length)]);
   const arriba = hojas[hojas.length - 1];
   sonar('elegir'); sonar('jackpot');
   await mueve(arriba, getComputedStyle(arriba).transform, `translate(0, ${-NHOJAS * 1.6 - 70}px) scale(1.18) rotate(-4deg)`, 520, 0, 'cubic-bezier(.2,.9,.3,1.1)');
@@ -412,6 +415,7 @@ async function barajeoInicial() {
 
 /* ================= Carta ================= */
 function sacarCarta(id) {
+  E.bolsa = (E.bolsa && E.bolsa.length ? E.bolsa : CARTAS.map((c) => c.id)).filter((x) => x !== id);
   E.card = id; E.ultima = id; E.revealed = false; E.enviada = false; E.lugar = E.fecha = E.hora = ''; guardar();
   ir('carta');
   mostrarCarta(true);
