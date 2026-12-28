@@ -23,12 +23,15 @@ video { width: 100%; max-width: 420px; max-height: 80vh; border-radius: 18px; ba
 <main>
   <section id="portada"><h1>Tienes una invitación</h1><p>Se ve una sola vez, en este aparato. Ponle sonido y ábrela cuando estés lista.</p><br><button id="abrir">Abrir</button></section>
   <section id="video" hidden><video id="v" playsinline webkit-playsinline disablepictureinpicture disableremoteplayback controlslist="nodownload noplaybackrate noremoteplayback"></video></section>
-  <section id="fin" hidden><h1>Te espero</h1><br><div class="datos" id="datos"></div><br><p>Esta invitación ya se abrió y no se puede volver a ver.</p></section>
+  <section id="fin" hidden><h1>Te espero</h1><br><div class="datos" id="datos"></div><br><p>Esta invitación ya se abrió y no se puede volver a ver.</p><br>
+    <button id="tengo">Tengo la aplicación</button>
+    <p id="como" hidden>Abre «Juego solo para dos», toca <b>Recibí una invitación</b> y escribe estos datos: el día, la hora y el lugar. La aplicación te lo recordará.</p></section>
   <section id="ya" hidden><h1>Ya se abrió</h1><p>Esta invitación se ve una sola vez en el aparato donde se abre, y en este ya se abrió.</p></section>
   <section id="mal" hidden><h1>Invitación no válida</h1><p>Pídele a quien te la envió que la mande de nuevo.</p></section>
 </main>
 <script>
 (function () {
+  document.getElementById('tengo').addEventListener('click', function () { this.hidden = true; document.getElementById('como').hidden = false; });
   const SERVICIO = 'https://juego-solo-para-dos-invitaciones.servicio-un-solo-uso.workers.dev';   // igual que en app.js
   const enServicio = location.origin === SERVICIO;
   const $ = (s) => document.querySelector(s);

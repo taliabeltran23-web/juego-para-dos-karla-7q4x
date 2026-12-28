@@ -16,7 +16,8 @@ const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 
 /* ================= Estado ================= */
-let E = { nick: '', card: null, revealed: false, enviada: false, lugar: '', fecha: '', hora: '' };
+let E = { nick: '', card: null, revealed: false, enviada: false, lugar: '', fecha: '', hora: '',
+  hist: [], recib: [], usos: [], semCred: [], comodines: 0, desde: '', alarma: { on: false, dias: 8, hora: '18:00' }, alarma2: { on: true, antes: 60 }, alarmaVista: '', posponer: 0, notifDia: '' };
 try { E = { ...E, ...JSON.parse(localStorage.getItem(CLAVE) || '{}') }; } catch (_) {}
 let enTuto = false;   // durante el tutorial se usan datos de mentira y nada se guarda
 const guardar = () => { if (enTuto) return; try { localStorage.setItem(CLAVE, JSON.stringify(E)); } catch (_) {} };
@@ -59,6 +60,7 @@ function ir(nombre) {
   if (nombre === 'inicio') pintarInicio();
   if (nombre === 'baraja') armarMazo();
   if (nombre === 'invitacion') pintarInvitacion();
+  if (nombre === 'calendario') { calSel = ''; calMes = new Date(); calMes.setDate(1); pintarCalendario(); }
 }
 $$('[data-ir]').forEach((b) => b.addEventListener('click', () => {
   const d = b.dataset.ir;
@@ -154,6 +156,8 @@ function pintarInicio() {
   $('#b-baraja').disabled = !!c;
   $('#b-invitar').disabled = !c || !!E.enviada;   // una sola invitación por carta
   $('#b-reiniciar').hidden = !c;
+  pintarAvisoInicio();
+  setTimeout(revisarAlarma, 300);
   $('#t-estado').textContent = !c
     ? 'Escoge una carta de la baraja para empezar.'
     : E.enviada
@@ -577,7 +581,7 @@ function refrescarInvitacion() {
 }));
 const aviso = (t) => { $('#inv-aviso').textContent = t; };
 function marcarEnviada(tarde) {
-  E.enviada = true; guardar();
+  E.enviada = true; E.hist.push({ f: hoyISO(), lugar: E.lugar.trim(), fecha: E.fecha, hora: E.hora }); guardar();
   enlaceListo = null;   // ese enlace ya salió: el siguiente sobre que se genere será uno nuevo
   $('#b-enviar').disabled = true;
   aviso('Listo. Tú elegiste a quién se la enviaste. Solo se puede enviar una vez; para cambiar de carta, Reiniciar.');
@@ -654,6 +658,16 @@ const VOZ = {
   '09c': 'El mensaje ya trae los datos y el enlace. Toca Enviar.',
   '09d': 'Recuerda: es solo una demostración. Nada se manda de verdad.',
   '10a': 'Solo se envía una invitación por carta. Para empezar de nuevo, toca Reiniciar. Tu apodo no se borra.',
+  '12a': "Y cuando es tu pareja quien te invita a ti, toca Recibí una invitación.",
+  '12b': "Escribe el día, la hora y el lugar que te enviaron. Si tienes la aplicación, el video de la invitación también te lo recuerda.",
+  '12c': "La invitación queda anotada como aceptada, y aparece en el calendario.",
+  '13a': "Toca Calendario y alarmas.",
+  '13b': "Aquí ves cada invitación que enviaste y cada una que recibiste, y cuántos días llevas sin invitar.",
+  '14a': "La primera alarma te recuerda invitar. Si pasan los días que tú elijas sin enviar una invitación, suena. Por defecto, son ocho.",
+  '14b': "La segunda alarma te recuerda tus citas. Te avisa a la hora que elijas, antes de cada invitación que aceptaste.",
+  '14c': "Así se ve y se oye el aviso. Suena cuando la aplicación está abierta, o en segundo plano.",
+  '15a': "Y también hay comodines. Cada semana en la que envías o recibes dos invitaciones, ganas uno.",
+  '15b': "Con un comodín puedes liberarte de una invitación de tu pareja, sin reproches. Mientras no tengas un comodín, el botón de liberarme está apagado.",
   '11a': 'Y ahora ya sabes. Una carta, un lugar, una hora… y dos personas decididas a no pensar en nada más. Que empiece el juego. Lo que pase después, será un secreto entre ustedes.',
 };
 // La voz sigue hablando mientras no suena nada de la aplicación; cuando suena la aplicación (barajar, caída, campanitas…) la voz espera.
@@ -685,6 +699,28 @@ const PASOS = [
   { run: async (v, w, d) => { demo(true, true); ir('invitacion'); caja('abajo'); refrescarInvitacion(); await escenaWhatsapp(w, d); } },
   { run: async (v, w, d) => { demo(true, true); ir('invitacion'); caja('abajo'); refrescarInvitacion(); await escenaCorreo(w, d); } },
   { run: async (v, w, d) => { demo(true); E.enviada = true; ir('inicio'); caja('abajo'); await w(450); foco($('#b-reiniciar')); await d('10a'); } },
+  { run: async (v, w, d) => {   // recibir una invitación
+    demo(true); ir('inicio'); caja('abajo'); await w(450); foco($('#b-recibi-inicio')); await d('12a'); foco(null);
+    await tocar($('#b-recibi-inicio'), w); await w(500); caja('abajo');
+    await Promise.all([llenarRecibida(w), d('12b')]);
+    await tocar($('#rec-si'), w); await w(900); await d('12c');
+  } },
+  { run: async (v, w, d) => {   // el calendario
+    demoCal(); ir('inicio'); caja('abajo'); await w(450); foco($('#b-calendario')); await d('13a'); foco(null);
+    await tocar($('#b-calendario'), w); await w(900); caja('abajo'); await d('13b');
+  } },
+  { run: async (v, w, d) => {   // las dos alarmas
+    demoCal(); ir('calendario'); caja('abajo'); await w(500);
+    await vista($('#card-al1'), w); foco($('#card-al1')); await d('14a');
+    await vista($('#card-al2'), w); foco($('#card-al2')); await d('14b'); foco(null);
+    mostrarAlarma({ titulo: 'Tu invitación', texto: 'Mañana a las 7:00 p. m. en Parque Central. La aceptaste: no se te olvide.', ir: false, masTxt: 'Recordarme en 15 minutos' });
+    await w(4200); cerrarAlarma(); await d('14c');
+  } },
+  { run: async (v, w, d) => {   // los comodines
+    demoCal(); ir('calendario'); caja('abajo'); await w(500);
+    await vista($('#cal-benef'), w); foco($('#cal-benef')); await d('15a');
+    const bl = $('#cal-recib .b-lib'); if (bl) { await vista(bl, w); foco(bl); } await d('15b'); foco(null);
+  } },
   { run: async (v, w, d) => { demo(true); E.enviada = true; ir('inicio'); caja('abajo'); await d('11a'); } },
 ];
 let tutoI = 0, respaldoE = null, tokTuto = 0;
@@ -704,12 +740,31 @@ const caja = (pos) => $('.tuto-caja').classList.toggle('arriba', pos === 'arriba
 function demo(conCarta = false, conDatos = false) {
   if (!conCarta) { E.card = null; E.revealed = false; }
   else if (!E.card) E.card = CARTAS[1].id;
-  E.enviada = false;
+  E.enviada = false; E.hist = []; E.recib = []; E.comodines = 0; E.desde = '';
   if (conDatos) {
     const m = new Date(Date.now() + 86400000);
     E.lugar = 'Restaurante La Terraza'; E.fecha = m.toISOString().slice(0, 10); E.hora = '20:30';
   } else E.lugar = E.fecha = E.hora = '';
 }
+// datos de mentira para el calendario del tutorial
+function demoCal() {
+  demo(true);
+  const h = (n) => isoDe(new Date(Date.now() + n * 864e5));
+  E.desde = h(-12); E.hist = [{ f: h(-9), lugar: 'Restaurante La Terraza', fecha: h(-7), hora: '20:30' }];
+  E.recib = [{ id: 'demo1', f: h(-1), fecha: h(1), hora: '19:00', lugar: 'Parque Central', estado: 'aceptada' }];
+  E.comodines = 0; E.alarma = { on: true, dias: 8, hora: '18:00' }; E.alarma2 = { on: true, antes: 60 };
+  calMes = new Date(); calMes.setDate(1); calSel = '';
+}
+async function llenarRecibida(w) {
+  const m = new Date(Date.now() + 2 * 864e5);
+  for (const [s, txt] of [['#rec-fecha', m.toISOString().slice(0, 10)], ['#rec-hora', '19:00'], ['#rec-lugar', 'Parque Central']]) {
+    const el = $(s);
+    if (el.type === 'text') { for (let i = 1; i <= txt.length; i++) { el.value = txt.slice(0, i); el.dispatchEvent(new Event('input')); await w(55); } }
+    else { el.value = txt; el.dispatchEvent(new Event('input')); }
+    await w(450);
+  }
+}
+const vista = async (el, w) => { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); await w(700); };
 async function llenarInvitacion(w) {
   const m = new Date(Date.now() + 86400000);
   const campos = [['#f-lugar', 'Restaurante La Terraza'], ['#f-fecha', m.toISOString().slice(0, 10)], ['#f-hora', '20:30']];
@@ -807,7 +862,7 @@ function pasoTuto() {
     a.src = `assets/tutorial/${id}.mp3`;
     a.play().catch(() => setTimeout(fin, VOZ[id].length * 65));
   });
-  falsoOcultar(); foco(null); caja('abajo');
+  falsoOcultar(); foco(null); caja('abajo'); cerrarAlarma(); $('#modal-rec').hidden = true;
   tutoAudio.pause();
   $('#tuto-sig').textContent = tutoI === PASOS.length - 1 ? 'Listo' : 'Siguiente';
   $('#tuto-sig').classList.remove('listo');
@@ -817,7 +872,7 @@ function pasoTuto() {
 function iniciarTuto() {
   if (enTuto) return;
   respaldoE = JSON.parse(JSON.stringify(E)); enTuto = true;
-  E = { nick: 'Tu apodo', card: null, revealed: false, enviada: false, lugar: '', fecha: '', hora: '', tutoVisto: true };
+  E = { nick: 'Tu apodo', card: null, revealed: false, enviada: false, lugar: '', fecha: '', hora: '', tutoVisto: true, hist: [], recib: [], usos: [], semCred: [], comodines: 0, desde: '', alarma: { on: false, dias: 8, hora: '18:00' }, alarma2: { on: true, antes: 60 }, alarmaVista: '', posponer: 0, notifDia: '' };
   videoBlob = null; videoDe = null;
   Object.entries(SND).forEach(([k, a]) => { a.volume = VOL0[k] * 0.45; });
   document.body.classList.add('en-tuto'); $('#tuto').hidden = false; tutoI = 0;
@@ -825,7 +880,7 @@ function iniciarTuto() {
   if (u && u.then) u.then(des).catch(des); else des();
 }
 function cerrarTuto() {
-  tokTuto++; falsoOcultar(); foco(null); cancelarBaraje(); clearTimeout(tCaratula); limpiarChispas(); $('#visor').hidden = true;
+  tokTuto++; cerrarAlarma(); $('#modal-rec').hidden = true; falsoOcultar(); foco(null); cancelarBaraje(); clearTimeout(tCaratula); limpiarChispas(); $('#visor').hidden = true;
   document.body.classList.remove('en-tuto'); $('#tuto').hidden = true;
   tutoAudio.pause(); $('#tuto-sig').classList.remove('listo');
   if (enTuto) { E = respaldoE; enTuto = false; }
@@ -839,4 +894,243 @@ $('#tuto-saltar').addEventListener('click', cerrarTuto);
 $('#b-tuto').addEventListener('click', iniciarTuto);
 // precarga suave de imágenes para que la baraja no parpadee
 [ 'portada', 'patronaje' ].forEach((n) => { const i = new Image(); i.src = IMG(n); });
+
+/* ================= Calendario, alarma y beneficios ================= */
+const pad2 = (n) => String(n).padStart(2, '0');
+const isoDe = (d) => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+function hoyISO() { return isoDe(new Date()); }
+const fechaDe = (s) => new Date(s + 'T12:00:00');
+const diasEntre = (a, b) => Math.round((fechaDe(b) - fechaDe(a)) / 864e5);
+const lunesDe = (s) => { const d = fechaDe(s); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return isoDe(d); };
+const fechaLarga = (s) => fechaDe(s).toLocaleDateString('es', { day: 'numeric', month: 'long' });
+const plural = (n, u, us) => n + ' ' + (n === 1 ? u : us);
+function horaCorta(h) { if (!h) return ''; const [a, b] = h.split(':').map(Number); return new Date(2000, 0, 1, a, b).toLocaleTimeString('es', { hour: 'numeric', minute: '2-digit', hour12: true }); }
+function ultimaEnviada() {
+  const f = E.hist.map((x) => x.f).sort();
+  return f.length ? f[f.length - 1] : E.desde;
+}
+function diasSinInvitar() { const u = ultimaEnviada(); return u ? Math.max(0, diasEntre(u, hoyISO())) : 0; }
+
+/* uso de la aplicación → comodines: cuentan las invitaciones enviadas y las recibidas de la semana (2 tuyas, 2 de tu pareja, o una y una = 1 comodín) */
+const usosDeSemana = () => [...E.hist.map((x) => x.f), ...E.recib.map((x) => x.f)].filter(Boolean);
+function registrarUso() {
+  if (enTuto) return 0;
+  if (!E.desde) E.desde = hoyISO();
+  const n = evaluarComodines();
+  guardar();
+  return n;
+}
+function evaluarComodines() {
+  const por = {};
+  usosDeSemana().forEach((u) => { por[lunesDe(u)] = (por[lunesDe(u)] || 0) + 1; });
+  let n = 0;
+  Object.entries(por).forEach(([w, k]) => { if (k >= 2 && !E.semCred.includes(w)) { E.semCred.push(w); E.semCred = E.semCred.slice(-90); E.comodines++; n++; } });
+  return n;
+}
+const usosSemana = () => usosDeSemana().filter((u) => lunesDe(u) === lunesDe(hoyISO())).length;
+
+/* ---- aviso en el inicio ---- */
+function pintarAvisoInicio() {
+  const t = $('#t-alarma'); if (!t) return;
+  if (!E.card && !E.hist.length && !E.alarma.on) { t.hidden = true; return; }
+  const n = diasSinInvitar();
+  t.hidden = false;
+  t.textContent = E.hist.length || E.desde ? (n === 0 ? 'Hoy es el día de tu última invitación.' : 'Llevas ' + plural(n, 'día', 'días') + ' sin enviar una invitación.') : '';
+  t.style.color = E.alarma.on && n >= E.alarma.dias ? 'var(--borgona)' : '';
+  t.style.fontWeight = E.alarma.on && n >= E.alarma.dias ? '700' : '';
+}
+$('#b-calendario').addEventListener('click', () => ir('calendario'));
+
+/* ---- calendario ---- */
+let calMes = new Date(); calMes.setDate(1);
+let calSel = '';
+function marcasDelDia(d) {
+  const m = [];
+  E.hist.forEach((x) => { if (x.f === d) m.push({ t: 'env', x }); if (x.fecha === d) m.push({ t: 'cita', x }); });
+  E.recib.forEach((x) => { if (x.fecha === d) m.push({ t: x.estado === 'liberada' ? 'lib' : 'rec', x }); });
+  return m;
+}
+function pintarCalendario() {
+  registrarUso();
+  const n = diasSinInvitar(), u = ultimaEnviada() || hoyISO(), vencida = E.alarma.on && n >= E.alarma.dias;
+  const f = E.hist.map((x) => x.f).sort();
+  let prom = '';
+  if (f.length >= 2) { const gaps = f.slice(1).map((x, i) => diasEntre(f[i], x)); prom = ' · sueles invitar cada ' + plural(Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length), 'día', 'días'); }
+  const est = $('#cal-estado');
+  est.classList.toggle('alerta', vencida);
+  est.innerHTML = E.hist.length
+    ? `<b class="grande">${n === 0 ? 'Invitaste hoy' : 'Hace ' + plural(n, 'día', 'días') + ' que no invitas'}</b>Tu última invitación fue el ${fechaLarga(f[f.length - 1])}${prom}.`
+    : `<b class="grande">${plural(n, 'día', 'días')} contando</b>Aún no hay invitaciones enviadas. Se cuenta desde el ${fechaLarga(u)} y cada invitación que envíes quedará marcada aquí.`;
+  // cuadrícula
+  const y = calMes.getFullYear(), mes = calMes.getMonth();
+  { const t = calMes.toLocaleDateString('es', { month: 'long', year: 'numeric' }); $('#cal-titulo').textContent = t.charAt(0).toUpperCase() + t.slice(1); }
+  const off = (new Date(y, mes, 1).getDay() + 6) % 7, nd = new Date(y, mes + 1, 0).getDate(), h = hoyISO();
+  let g = '';
+  for (let i = 0; i < off; i++) g += '<span class="cal-dia-c fuera"></span>';
+  for (let d = 1; d <= nd; d++) {
+    const s = y + '-' + pad2(mes + 1) + '-' + pad2(d);
+    const pts = marcasDelDia(s).map((m) => `<i class="pt ${m.t}"></i>`).join('');
+    g += `<button class="cal-dia-c${s === h ? ' hoy' : ''}${s === calSel ? ' sel' : ''}" data-d="${s}" aria-label="${fechaLarga(s)}">${d}<span class="pts">${pts}</span></button>`;
+  }
+  $('#cal-grid').innerHTML = g;
+  $$('#cal-grid [data-d]').forEach((b) => b.addEventListener('click', () => { calSel = b.dataset.d; pintarCalendario(); }));
+  pintarDiaSel();
+  pintarRecibidas();
+  pintarBeneficios();
+  pintarAjusteAlarma();
+}
+function pintarDiaSel() {
+  const c = $('#cal-dia');
+  if (!calSel) { c.innerHTML = ''; return; }
+  const ms = marcasDelDia(calSel);
+  const tx = ms.map((m) => {
+    if (m.t === 'env') return `<p><i class="pt env"></i>Ese día enviaste una invitación${m.x.lugar ? ' (' + m.x.lugar + ')' : ''}.</p>`;
+    if (m.t === 'cita') return `<p><i class="pt cita"></i>Cita de tu invitación: ${m.x.lugar || 'sin lugar'}${m.x.hora ? ', ' + horaCorta(m.x.hora) : ''}.</p>`;
+    if (m.t === 'rec') return `<p><i class="pt rec"></i>Invitación que aceptaste${m.x.hora ? ', ' + horaCorta(m.x.hora) : ''}${m.x.lugar ? ' · ' + m.x.lugar : ''}.</p>`;
+    return `<p><i class="pt lib"></i>Invitación liberada sin reproches.</p>`;
+  }).join('');
+  c.innerHTML = `<p><b>${fechaDe(calSel).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })}</b></p>` + (tx || '<p>Sin nada anotado.</p>');
+}
+$('#cal-ant').addEventListener('click', () => { calMes.setMonth(calMes.getMonth() - 1); pintarCalendario(); });
+$('#cal-sig').addEventListener('click', () => { calMes.setMonth(calMes.getMonth() + 1); pintarCalendario(); });
+
+/* ---- invitaciones que me hizo mi pareja ---- */
+function pintarRecibidas() {
+  const l = $('#cal-recib');
+  if (!E.recib.length) { l.innerHTML = '<p class="suave chico">Cuando recibas una invitación, anótala aquí: queda en el calendario y la alarma de citas te la recuerda.</p>'; return; }
+  l.innerHTML = [...E.recib].sort((a, b) => (a.fecha < b.fecha ? 1 : -1)).map((r) => `
+    <div class="cal-item${r.estado === 'liberada' ? ' lib' : ''}" data-id="${r.id}">
+      <div><b>${fechaLarga(r.fecha)}${r.hora ? ', ' + horaCorta(r.hora) : ''}</b>${r.lugar ? ' · ' + r.lugar : ''}</div>
+      <div>${r.estado === 'liberada' ? 'Liberada sin reproches' : 'Aceptada'}</div>
+      <div class="acc">${r.estado === 'liberada' ? '' : '<button class="b-lib"' + (E.comodines < 1 ? ' disabled' : '') + '>Liberarme sin reproches</button>'}<button class="b-del">Quitar</button></div>${r.estado !== 'liberada' && E.comodines < 1 ? '<small class="suave">Sin comodín no puedes liberarte: se gana con 2 invitaciones en la semana.</small>' : ''}
+    </div>`).join('');
+  $$('#cal-recib .cal-item').forEach((el) => {
+    const r = E.recib.find((x) => x.id === el.dataset.id);
+    const bl = el.querySelector('.b-lib');
+    if (bl) bl.addEventListener('click', () => liberar(r));
+    el.querySelector('.b-del').addEventListener('click', async () => {
+      if (!(await modal({ titulo: 'Quitar', texto: 'Se quita esta invitación del calendario' + (r.estado === 'liberada' ? '. El comodín que usaste no se devuelve.' : '.'), si: 'Quitar' }))) return;
+      E.recib = E.recib.filter((x) => x.id !== r.id); guardar(); pintarCalendario();
+    });
+  });
+}
+async function liberar(r) {
+  if (E.comodines < 1) return;
+  const ok = await modal({ titulo: 'Liberarme', texto: 'Usas 1 comodín y te liberas de esta invitación sin reproches. Te quedarán ' + (E.comodines - 1) + '.', si: 'Liberarme' });
+  if (!ok) return;
+  E.comodines--; r.estado = 'liberada'; r.libre = hoyISO(); guardar();
+  $('#cal-msg').textContent = 'Listo: quedaste libre de esa invitación, sin reproches.';
+  pintarCalendario();
+}
+const recFecha = $('#rec-fecha'), recLugar = $('#rec-lugar');
+const recHora = $('#rec-hora');
+const abrirRecibi = () => { recFecha.value = ''; recHora.value = ''; recLugar.value = ''; $('#rec-si').disabled = true; $('#modal-rec').hidden = false; };
+$('#b-recibi').addEventListener('click', abrirRecibi);
+$('#b-recibi-inicio').addEventListener('click', abrirRecibi);
+const okRecibi = () => { $('#rec-si').disabled = !(recFecha.value && recHora.value); };
+recFecha.addEventListener('input', okRecibi); recHora.addEventListener('input', okRecibi);
+$('#rec-no').addEventListener('click', () => { $('#modal-rec').hidden = true; });
+$('#rec-si').addEventListener('click', () => {
+  if (!recFecha.value || !recHora.value) return;
+  E.recib.push({ id: Date.now().toString(36) + Math.floor(Math.random() * 99), f: hoyISO(), fecha: recFecha.value, hora: recHora.value, lugar: recLugar.value.trim(), estado: 'aceptada' });
+  const nuevo = evaluarComodines(); guardar(); $('#modal-rec').hidden = true;
+  if (actual !== 'calendario') ir('calendario');
+  calSel = recFecha.value; calMes = fechaDe(recFecha.value); calMes.setDate(1); pintarCalendario();
+  $('#cal-msg').textContent = 'Anotada. ' + (E.alarma2.on ? 'Te la recordaré el ' + fechaLarga(recFecha.value) + '.' : 'La alarma de citas está apagada.') + (nuevo ? ' ¡Ganaste un comodín!' : '');
+});
+
+/* ---- beneficios ---- */
+function pintarBeneficios() {
+  const u = usosSemana();
+  const pts = `<span class="dots2" aria-hidden="true"><i class="${u >= 1 ? 'ok' : ''}"></i><i class="${u >= 2 ? 'ok' : ''}"></i></span>`;
+  $('#cal-benef').innerHTML = `<b class="grande">${plural(E.comodines, 'comodín', 'comodines')}</b>
+    Cada semana en la que envías o recibes 2 invitaciones ganas 1 comodín (pueden ser 2 tuyas, 2 de tu pareja, o una y una). Con un comodín te liberas de una invitación, sin reproches.<br>
+    Esta semana: ${u >= 2 ? '¡ya ganaste el comodín de esta semana!' : 'llevas ' + plural(u, 'invitación', 'invitaciones') + ' de 2'} ${pts}`;
+}
+
+/* ---- alarmas: ajustes ---- */
+function pintarAjusteAlarma() {
+  $('#al-on').checked = E.alarma.on;
+  $('#al-dias').textContent = E.alarma.dias;
+  $('#al-hora').value = E.alarma.hora;
+  const n = diasSinInvitar();
+  $('#al-nota').textContent = 'Sonará a las ' + horaCorta(E.alarma.hora) + ' cuando lleves ' + plural(E.alarma.dias, 'día', 'días') + ' sin invitar (hoy llevas ' + n + '), y se repite cada día hasta que envíes una. Suena cuando abres la aplicación y, con ella en segundo plano, avisa si el celular lo permite.';
+  $('#al2-on').checked = E.alarma2.on;
+  $('#al2-antes').value = String(E.alarma2.antes);
+  const prox = proximaCita();
+  $('#al2-nota').textContent = prox ? 'Próxima: ' + fechaLarga(prox.fecha) + ', ' + horaCorta(prox.hora) + (prox.lugar ? ' · ' + prox.lugar : '') + '.' : 'Cuando anotes una invitación que recibiste, aquí verás la próxima.';
+}
+async function pedirPermiso() { if ('Notification' in window && Notification.permission === 'default') { try { await Notification.requestPermission(); } catch (_) {} } }
+$('#al-on').addEventListener('change', (e) => { E.alarma.on = e.target.checked; guardar(); pintarAjusteAlarma(); pintarAvisoInicio(); if (E.alarma.on) pedirPermiso(); });
+$('#al-menos').addEventListener('click', () => { E.alarma.dias = Math.max(2, E.alarma.dias - 1); guardar(); pintarAjusteAlarma(); pintarAvisoInicio(); });
+$('#al-mas').addEventListener('click', () => { E.alarma.dias = Math.min(30, E.alarma.dias + 1); guardar(); pintarAjusteAlarma(); pintarAvisoInicio(); });
+$('#al-hora').addEventListener('change', (e) => { if (e.target.value) { E.alarma.hora = e.target.value; E.alarmaVista = ''; guardar(); pintarAjusteAlarma(); } });
+$('#al2-on').addEventListener('change', (e) => { E.alarma2.on = e.target.checked; guardar(); pintarAjusteAlarma(); if (E.alarma2.on) pedirPermiso(); });
+$('#al2-antes').addEventListener('change', (e) => { E.alarma2.antes = Number(e.target.value); (E.recib || []).forEach((r) => { r.avisada = false; r.pos = 0; }); guardar(); pintarAjusteAlarma(); });
+
+/* ---- las dos alarmas suenan igual; cambia el concepto ---- */
+let tAlarma = 0, alarmaAhora = null;
+const msCita = (r) => new Date(r.fecha + 'T' + r.hora + ':00').getTime();
+function proximaCita() {
+  const ahora = Date.now() - 36e5;
+  return E.recib.filter((r) => r.estado !== 'liberada' && r.hora && msCita(r) >= ahora).sort((a, b) => msCita(a) - msCita(b))[0] || null;
+}
+function citaDebida() {
+  if (enTuto || !E.alarma2.on || !E.nick || !E.tutoVisto || ['bienvenida', 'apodo'].includes(actual)) return null;
+  const ya = Date.now();
+  return E.recib.filter((r) => r.estado !== 'liberada' && r.hora && !r.avisada && (!r.pos || ya >= r.pos)
+    && ya >= msCita(r) - E.alarma2.antes * 60000 && ya <= msCita(r) + 6 * 36e5).sort((a, b) => msCita(a) - msCita(b))[0] || null;
+}
+function alarmaDebida() {
+  if (enTuto || !E.alarma.on || !E.nick || !E.tutoVisto) return false;
+  if (['bienvenida', 'apodo'].includes(actual)) return false;
+  if (diasSinInvitar() < E.alarma.dias) return false;
+  const a = new Date(), [hh, mm] = E.alarma.hora.split(':').map(Number);
+  if (a.getHours() * 60 + a.getMinutes() < hh * 60 + mm) return false;
+  if (E.alarmaVista === hoyISO()) return false;
+  if (E.posponer && Date.now() < E.posponer) return false;
+  return true;
+}
+function cuandoCita(r) {
+  const h = hoyISO(), m = isoDe(new Date(Date.now() + 864e5));
+  const dia = r.fecha === h ? 'Hoy' : r.fecha === m ? 'Mañana' : fechaLarga(r.fecha);
+  return dia + ' a las ' + horaCorta(r.hora) + (r.lugar ? ' en ' + r.lugar : '');
+}
+function sonarAlarma() { sonar('campanas'); try { if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate([300, 150, 300]); } catch (_) {} }
+function avisoFondo(titulo, cuerpo, tag) {
+  if ('Notification' in window && Notification.permission === 'granted' && navigator.serviceWorker) {
+    navigator.serviceWorker.ready.then((r) => r.showNotification(titulo, { body: cuerpo, tag, requireInteraction: true, vibrate: [300, 150, 300], icon: 'icons/icon-192.png' })).catch(() => {});
+  }
+}
+function mostrarAlarma(a) {
+  alarmaAhora = a;
+  $('#alarma-t').textContent = a.titulo; $('#alarma-txt').textContent = a.texto;
+  $('#alarma-ir').hidden = !a.ir; $('#alarma-mas').textContent = a.masTxt;
+  $('#alarma').hidden = false;
+  sonarAlarma(); clearInterval(tAlarma); tAlarma = setInterval(sonarAlarma, 4500);
+}
+function revisarAlarma() {
+  registrarUso();
+  if (!$('#alarma').hidden) return;
+  const r = citaDebida();
+  if (r) {
+    if (document.hidden) { if (E.notifCita !== r.id) { E.notifCita = r.id; guardar(); avisoFondo('Tu invitación', cuandoCita(r), 'cita-' + r.id); } return; }
+    mostrarAlarma({ titulo: 'Tu invitación', texto: cuandoCita(r) + '. La aceptaste: no se te olvide.', ir: false, masTxt: 'Recordarme en 15 minutos',
+      ok: () => { r.avisada = true; }, mas: () => { r.pos = Date.now() + 9e5; } });
+    return;
+  }
+  if (!alarmaDebida()) return;
+  const txt = 'Llevas ' + plural(diasSinInvitar(), 'día', 'días') + ' sin enviar una invitación. Tu pareja se alegrará de recibir una.';
+  if (document.hidden) { if (E.notifDia !== hoyISO()) { E.notifDia = hoyISO(); guardar(); avisoFondo('Juego solo para dos', txt, 'alarma-invitacion'); } return; }
+  mostrarAlarma({ titulo: 'Es hora de invitarle', texto: txt, ir: true, masTxt: 'Recordarme en 1 hora',
+    ok: () => { E.alarmaVista = hoyISO(); E.posponer = 0; }, mas: () => { E.posponer = Date.now() + 36e5; }, ira: () => { E.alarmaVista = hoyISO(); } });
+}
+function cerrarAlarma() { clearInterval(tAlarma); $('#alarma').hidden = true; }
+$('#alarma-ok').addEventListener('click', () => { if (alarmaAhora && alarmaAhora.ok) alarmaAhora.ok(); guardar(); cerrarAlarma(); });
+$('#alarma-mas').addEventListener('click', () => { if (alarmaAhora && alarmaAhora.mas) alarmaAhora.mas(); guardar(); cerrarAlarma(); });
+$('#alarma-ir').addEventListener('click', () => { if (alarmaAhora && alarmaAhora.ira) alarmaAhora.ira(); guardar(); cerrarAlarma(); ir(E.card && !E.enviada ? 'invitacion' : 'inicio'); });
+setInterval(revisarAlarma, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) revisarAlarma(); });
+registrarUso();
+
 })();

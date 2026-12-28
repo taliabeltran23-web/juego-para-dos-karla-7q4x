@@ -1,4 +1,4 @@
-const V = 'jpd-v61';
+const V = 'jpd-v63';
 const BASE = ['./', 'index.html', 'app.css', 'app.js', 'manifest.webmanifest', 'fonts/Playball-Regular.ttf', 'fonts/Niconne-Regular.ttf',
   'icons/icon-192.png', 'icons/icon-512.png', 'assets/audio/whoosh.mp3', 'assets/audio/campanitas.wav', 'assets/audio/barajar.mp3', 'assets/audio/caida.mp3', 'assets/audio/elegir.mp3', 'assets/trazo.png', 'assets/audio/jackpot.mp3',
   'assets/cartas/portada.webp', 'assets/cartas/patronaje.webp',
@@ -21,3 +21,5 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(caches.match(r, { ignoreSearch: true }).then((hit) => hit || fetch(r).then(guarda)));
   }
 });
+
+self.addEventListener('notificationclick', (e) => { e.notification.close(); e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => (cs.length ? cs[0].focus() : self.clients.openWindow('./')))); });
