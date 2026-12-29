@@ -1002,10 +1002,11 @@ function pintarRecibidas() {
     <div class="cal-item${r.estado === 'liberada' ? ' lib' : ''}" data-id="${r.id}">
       <div><b>${fechaLarga(r.fecha)}${r.hora ? ', ' + horaCorta(r.hora) : ''}</b>${r.lugar ? ' · ' + r.lugar : ''}</div>
       <div>${r.estado === 'liberada' ? 'Liberada sin reproches' : 'Aceptada'}</div>
-      <div class="acc">${r.estado === 'liberada' ? '' : '<button class="b-lib"' + (E.comodines < 1 ? ' disabled' : '') + '>Liberarme sin reproches</button>'}<button class="b-del">Quitar</button></div>${r.estado !== 'liberada' && E.comodines < 1 ? '<small class="suave">Sin comodín no puedes liberarte: se gana con 2 invitaciones en la semana.</small>' : ''}
+      <div class="acc">${r.estado === 'liberada' || !r.hora ? '' : '<button class="b-cel">Ponerla en el celular</button>'}${r.estado === 'liberada' ? '' : '<button class="b-lib"' + (E.comodines < 1 ? ' disabled' : '') + '>Liberarme sin reproches</button>'}<button class="b-del">Quitar</button></div>${r.estado !== 'liberada' && E.comodines < 1 ? '<small class="suave">Sin comodín no puedes liberarte: se gana con 2 invitaciones en la semana.</small>' : ''}
     </div>`).join('');
   $$('#cal-recib .cal-item').forEach((el) => {
     const r = E.recib.find((x) => x.id === el.dataset.id);
+    const bc = el.querySelector('.b-cel'); if (bc) bc.addEventListener('click', () => abrirCel(r));
     const bl = el.querySelector('.b-lib');
     if (bl) bl.addEventListener('click', () => liberar(r));
     el.querySelector('.b-del').addEventListener('click', async () => {
@@ -1033,7 +1034,7 @@ $('#rec-no').addEventListener('click', () => { $('#modal-rec').hidden = true; })
 $('#rec-si').addEventListener('click', () => {
   if (!recFecha.value || !recHora.value) return;
   E.recib.push({ id: Date.now().toString(36) + Math.floor(Math.random() * 99), f: hoyISO(), fecha: recFecha.value, hora: recHora.value, lugar: recLugar.value.trim(), estado: 'aceptada' });
-  const nuevo = evaluarComodines(); guardar(); $('#modal-rec').hidden = true; if (!enTuto) pedirPermiso();
+  const nuevo = evaluarComodines(); guardar(); $('#modal-rec').hidden = true; if (!enTuto) { pedirPermiso(); setTimeout(() => abrirCel(E.recib[E.recib.length - 1]), 400); }
   if (actual !== 'calendario') ir('calendario');
   calSel = recFecha.value; calMes = fechaDe(recFecha.value); calMes.setDate(1); pintarCalendario();
   $('#cal-msg').textContent = 'Anotada. ' + (E.alarma2.on ? 'Te la recordaré el ' + fechaLarga(recFecha.value) + '.' : 'La alarma de citas está apagada.') + (nuevo ? ' ¡Ganaste un comodín!' : '');
@@ -1203,6 +1204,55 @@ $('#push-probar').addEventListener('click', async () => {
   $('#push-diag').textContent = window.__pushOk ? 'Listo: en 25 segundos te llegará un aviso de prueba. Cierra la app y apaga la pantalla.' : 'No se pudo registrar el aviso. Revisa que tengas internet.';
 });
 setTimeout(() => { pintarPushNota(); sincronizarPush(); }, 2500);
+/* ---- Llevar la alarma al celular: alarma del reloj (Android) y calendario con recordatorios (Android y iPhone). Todo se arma aquí, en el aparato; no se envía nada ---- */
+const esAndroid = /Android/i.test(navigator.userAgent);
+const p2 = (n) => String(n).padStart(2, '0');
+const icsFecha = (d) => d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + 'T' + p2(d.getHours()) + p2(d.getMinutes()) + '00';
+const icsTxt = (t) => String(t || '').replace(/[\\;,]/g, (c) => '\\' + c).replace(/\n/g, ' ');
+function crearIcs(evs) {
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Juego solo para dos//ES', 'CALSCALE:GREGORIAN'];
+  evs.forEach((e, i) => {
+    L.push('BEGIN:VEVENT', 'UID:jpd-' + Date.now().toString(36) + i + '@juego-solo-para-dos', 'DTSTAMP:' + icsFecha(new Date()) , 'DTSTART:' + icsFecha(e.ini), 'DTEND:' + icsFecha(new Date(e.ini.getTime() + (e.dur || 60) * 60000)), 'SUMMARY:' + icsTxt(e.titulo));
+    if (e.lugar) L.push('LOCATION:' + icsTxt(e.lugar));
+    if (e.repite) L.push('RRULE:FREQ=DAILY;COUNT=' + e.repite);
+    (e.avisos || [0]).forEach((m) => L.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsTxt(e.titulo), 'TRIGGER:' + (m ? '-PT' + m + 'M' : 'PT0M'), 'END:VALARM'));
+    L.push('END:VEVENT');
+  });
+  L.push('END:VCALENDAR'); return L.join('\r\n');
+}
+function entregarIcs(texto, nombre) {
+  const blob = new Blob([texto], { type: 'text/calendar;charset=utf-8' }), url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+let celR = null;
+function abrirCel(r) {
+  if (!r) return; celR = r;
+  const ini = new Date(msCita(r)), antes = E.alarma2.antes, al = new Date(ini.getTime() - antes * 60000);
+  const dentro = al.getTime() - Date.now() < 24 * 36e5 && al.getTime() > Date.now();
+  $('#cel-txt').textContent = cuandoCita(r) + '.';
+  $('#cel-reloj').hidden = !esAndroid;
+  $('#cel-reloj').disabled = !dentro;
+  $('#cel-nota').textContent = esAndroid ? (dentro ? 'La alarma del reloj suena como cualquier alarma de tu celular, a las ' + horaCorta(p2(al.getHours()) + ':' + p2(al.getMinutes())).replace(/\.$/, '') + '.' : 'La alarma del reloj solo se puede poner para las próximas 24 horas. Usa el calendario, o vuelve a tocar este botón ese día.') : 'En iPhone, se agrega al Calendario con su recordatorio. Si toca confirmar, acepta «Agregar».';
+  $('#modal-cel').hidden = false;
+}
+$('#cel-no').addEventListener('click', () => { $('#modal-cel').hidden = true; });
+$('#cel-reloj').addEventListener('click', () => {
+  const r = celR, al = new Date(msCita(r) - E.alarma2.antes * 60000);
+  location.href = 'intent:#Intent;action=android.intent.action.SET_ALARM;i.android.intent.extra.alarm.HOUR=' + al.getHours() + ';i.android.intent.extra.alarm.MINUTES=' + al.getMinutes() + ';S.android.intent.extra.alarm.MESSAGE=Cita;end';
+  $('#modal-cel').hidden = true;
+});
+$('#cel-cal').addEventListener('click', () => {
+  const r = celR, antes = E.alarma2.antes;
+  entregarIcs(crearIcs([{ ini: new Date(msCita(r)), titulo: 'Cita', lugar: r.lugar, avisos: antes ? [antes, 0] : [0] }]), 'cita.ics');
+  $('#modal-cel').hidden = true;
+});
+$('#al-cal').addEventListener('click', () => {
+  const [hh, mm] = E.alarma.hora.split(':').map(Number), base = fechaDe(ultimaEnviada() || E.desde || hoyISO());
+  const ini = new Date(base); ini.setDate(ini.getDate() + E.alarma.dias); ini.setHours(hh, mm, 0, 0);
+  if (ini.getTime() < Date.now()) { const h = new Date(); h.setHours(hh, mm, 0, 0); if (h.getTime() < Date.now()) h.setDate(h.getDate() + 1); ini.setTime(h.getTime()); }
+  entregarIcs(crearIcs([{ ini, titulo: 'Es hora de invitarle', dur: 15, repite: 14, avisos: [0] }]), 'recordatorio.ics');
+});
 setInterval(revisarAlarma, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) revisarAlarma(); });
 registrarUso();

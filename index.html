@@ -160,6 +160,7 @@
         <span class="paso"><button id="al-menos" class="cal-flecha" aria-label="Menos días">−</button><b id="al-dias">8</b><button id="al-mas" class="cal-flecha" aria-label="Más días">+</button></span></div>
       <label class="cal-fila"><span>Hora de la alarma</span><input id="al-hora" type="time" class="campo corto" value="18:00"></label>
       <p id="al-nota" class="suave chico"></p>
+      <button id="al-cal" class="boton claro">Ponerla también en el calendario del celular</button>
     </div>
     <div class="cal-tarjeta" id="card-al2">
       <b class="cal-sub">2 · Alarma de mis citas</b>
@@ -186,6 +187,18 @@
 </div>
 
 <!-- Anotar una invitación recibida -->
+<div id="modal-cel" class="modal" hidden>
+  <div class="modal-caja" role="dialog" aria-modal="true" aria-labelledby="cel-t">
+    <h3 id="cel-t" class="titulo-script">Ponerla en tu celular</h3>
+    <p id="cel-txt" class="chico"></p>
+    <p id="cel-nota" class="suave chico"></p>
+    <div class="fila" style="flex-direction:column;gap:10px">
+      <button id="cel-reloj" class="boton borgona">Alarma del reloj</button>
+      <button id="cel-cal" class="boton borgona">Calendario con recordatorio</button>
+      <button id="cel-no" class="boton texto">Ahora no</button>
+    </div>
+  </div>
+</div>
 <div id="modal-rec" class="modal" hidden>
   <div class="modal-caja" role="dialog" aria-modal="true" aria-labelledby="rec-t">
     <h3 id="rec-t" class="titulo-script">Recibí una invitación</h3>
