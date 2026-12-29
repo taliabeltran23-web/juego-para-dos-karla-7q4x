@@ -1033,7 +1033,7 @@ $('#rec-no').addEventListener('click', () => { $('#modal-rec').hidden = true; })
 $('#rec-si').addEventListener('click', () => {
   if (!recFecha.value || !recHora.value) return;
   E.recib.push({ id: Date.now().toString(36) + Math.floor(Math.random() * 99), f: hoyISO(), fecha: recFecha.value, hora: recHora.value, lugar: recLugar.value.trim(), estado: 'aceptada' });
-  const nuevo = evaluarComodines(); guardar(); $('#modal-rec').hidden = true;
+  const nuevo = evaluarComodines(); guardar(); $('#modal-rec').hidden = true; if (!enTuto) pedirPermiso();
   if (actual !== 'calendario') ir('calendario');
   calSel = recFecha.value; calMes = fechaDe(recFecha.value); calMes.setDate(1); pintarCalendario();
   $('#cal-msg').textContent = 'Anotada. ' + (E.alarma2.on ? 'Te la recordaré el ' + fechaLarga(recFecha.value) + '.' : 'La alarma de citas está apagada.') + (nuevo ? ' ¡Ganaste un comodín!' : '');
@@ -1116,7 +1116,7 @@ function revisarAlarma() {
   const r = citaDebida();
   if (r) {
     if (document.hidden) { if (E.notifCita !== r.id) { E.notifCita = r.id; guardar(); avisoFondo('Tu invitación', cuandoCita(r), 'cita-' + r.id); } return; }
-    mostrarAlarma({ titulo: 'Tu invitación', texto: cuandoCita(r) + '. La aceptaste: no se te olvide.', ir: false, masTxt: 'Recordarme en 15 minutos',
+    mostrarAlarma({ titulo: 'Tu invitación', texto: (cuandoCita(r) + '. La aceptaste: no se te olvide.').replace('..', '.'), ir: false, masTxt: 'Recordarme en 15 minutos',
       ok: () => { r.avisada = true; }, mas: () => { r.pos = Date.now() + 9e5; } });
     return;
   }
@@ -1147,6 +1147,11 @@ function horariosAlarmas() {
     const t = msCita(r) - E.alarma2.antes * 60000; if (t <= ya) return;
     L.push({ t, titulo: 'Tu invitación', texto: cuandoCita(r) });
   });
+  (E.recib || []).forEach((r) => {   // y otra vez a la hora exacta de la cita
+    if (r.estado === 'liberada' || !r.hora || E.alarma2.antes === 0 || !E.alarma2.on) return;
+    const t = msCita(r); if (t > ya) L.push({ t, titulo: 'Tu invitación es ahora', texto: cuandoCita(r) });
+  });
+  if (window.__prueba && window.__prueba > ya - 6e4) L.push({ t: window.__prueba, titulo: 'Prueba de aviso', texto: 'Si ves esto con la app cerrada, los avisos funcionan.' });
   return L.sort((a, b) => a.t - b.t).slice(0, 60);
 }
 async function pushLista() {
@@ -1175,8 +1180,14 @@ async function sincronizarPush(ya) {
   if (ya) return hacer();
   window.__tPush = setTimeout(hacer, 1500);
 }
+async function diagPush() {
+  const reg = await pushLista(); let s = null; try { s = reg && await reg.pushManager.getSubscription(); } catch (_) {}
+  const L = horariosAlarmas(), p = L.filter((x) => x.titulo !== 'Prueba de aviso')[0];
+  $('#push-diag').textContent = 'Permiso: ' + (('Notification' in window) ? Notification.permission : 'no disponible') + ' · Aparato registrado: ' + (s ? 'sí' : 'no') + ' · Servicio: ' + (window.__pushOk === true ? 'avisado' : window.__pushOk === false ? 'sin respuesta' : '—') + ' · Próximo aviso: ' + (p ? new Date(p.t).toLocaleString('es', { weekday: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'ninguno');
+}
 function pintarPushNota() {
   const n = $('#push-nota'), b = $('#push-activar'); if (!n) return;
+  diagPush();
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent), inst = window.navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
   b.hidden = true;
   if (!('Notification' in window) || !('PushManager' in window)) n.textContent = ios && !inst ? 'En iPhone, para que suene con la app cerrada, primero instálala en la pantalla de inicio (Compartir → Agregar a pantalla de inicio) y ábrela desde ahí.' : 'Este aparato no permite avisos con la app cerrada; sonará cuando la abras.';
@@ -1185,6 +1196,12 @@ function pintarPushNota() {
   else { n.textContent = 'Para que la alarma suene aunque la app esté cerrada, activa los avisos.'; b.hidden = false; }
 }
 $('#push-activar').addEventListener('click', () => pedirPermiso());
+$('#push-probar').addEventListener('click', async () => {
+  if (Notification.permission === 'default') await pedirPermiso();
+  if (Notification.permission !== 'granted') { $('#push-diag').textContent = 'Primero activa los avisos de esta aplicación en los ajustes del celular.'; return; }
+  window.__prueba = Date.now() + 25000; await sincronizarPush(true);
+  $('#push-diag').textContent = window.__pushOk ? 'Listo: en 25 segundos te llegará un aviso de prueba. Cierra la app y apaga la pantalla.' : 'No se pudo registrar el aviso. Revisa que tengas internet.';
+});
 setTimeout(() => { pintarPushNota(); sincronizarPush(); }, 2500);
 setInterval(revisarAlarma, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) revisarAlarma(); });
