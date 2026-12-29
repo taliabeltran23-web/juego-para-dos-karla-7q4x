@@ -20,7 +20,7 @@ let E = { nick: '', card: null, revealed: false, enviada: false, lugar: '', fech
   hist: [], recib: [], usos: [], semCred: [], comodines: 0, desde: '', alarma: { on: false, dias: 8, hora: '18:00' }, alarma2: { on: true, antes: 60 }, alarmaVista: '', posponer: 0, notifDia: '' };
 try { E = { ...E, ...JSON.parse(localStorage.getItem(CLAVE) || '{}') }; } catch (_) {}
 let enTuto = false;   // durante el tutorial se usan datos de mentira y nada se guarda
-const guardar = () => { if (enTuto) return; try { localStorage.setItem(CLAVE, JSON.stringify(E)); } catch (_) {} };
+const guardar = () => { if (enTuto) return; try { localStorage.setItem(CLAVE, JSON.stringify(E)); } catch (_) {} if (typeof sincronizarPush === 'function') sincronizarPush(); };
 const carta = () => CARTAS.find((c) => c.id === E.card) || null;
 
 /* ================= Sonidos ================= */
@@ -665,7 +665,7 @@ const VOZ = {
   '13b': "Aquí ves cada invitación que enviaste y cada una que recibiste, y cuántos días llevas sin invitar.",
   '14a': "La primera alarma te recuerda invitar. Si pasan los días que tú elijas sin enviar una invitación, suena. Por defecto, son ocho.",
   '14b': "La segunda alarma te recuerda tus citas. Te avisa a la hora que elijas, antes de cada invitación que aceptaste.",
-  '14c': "Así se ve y se oye el aviso. Suena cuando la aplicación está abierta, o en segundo plano.",
+  '14c': "Así se ve y se oye el aviso. Y suena aunque la aplicación esté cerrada: tú lo apagas deslizándolo.",
   '15a': "Y también hay comodines. Cada semana en la que envías o recibes dos invitaciones, ganas uno.",
   '15b': "Con un comodín puedes liberarte de una invitación de tu pareja, sin reproches. Mientras no tengas un comodín, el botón de liberarme está apagado.",
   '11a': 'Y ahora ya sabes. Una carta, un lugar, una hora… y dos personas decididas a no pensar en nada más. Que empiece el juego. Lo que pase después, será un secreto entre ustedes.',
@@ -1050,6 +1050,7 @@ function pintarBeneficios() {
 
 /* ---- alarmas: ajustes ---- */
 function pintarAjusteAlarma() {
+  if (typeof pintarPushNota === 'function') pintarPushNota();
   $('#al-on').checked = E.alarma.on;
   $('#al-dias').textContent = E.alarma.dias;
   $('#al-hora').value = E.alarma.hora;
@@ -1060,7 +1061,7 @@ function pintarAjusteAlarma() {
   const prox = proximaCita();
   $('#al2-nota').textContent = prox ? 'Próxima: ' + fechaLarga(prox.fecha) + ', ' + horaCorta(prox.hora) + (prox.lugar ? ' · ' + prox.lugar : '') + '.' : 'Cuando anotes una invitación que recibiste, aquí verás la próxima.';
 }
-async function pedirPermiso() { if ('Notification' in window && Notification.permission === 'default') { try { await Notification.requestPermission(); } catch (_) {} } }
+async function pedirPermiso() { if ('Notification' in window && Notification.permission === 'default') { try { await Notification.requestPermission(); } catch (_) {} } sincronizarPush(true); pintarPushNota(); }
 $('#al-on').addEventListener('change', (e) => { E.alarma.on = e.target.checked; guardar(); pintarAjusteAlarma(); pintarAvisoInicio(); if (E.alarma.on) pedirPermiso(); });
 $('#al-menos').addEventListener('click', () => { E.alarma.dias = Math.max(2, E.alarma.dias - 1); guardar(); pintarAjusteAlarma(); pintarAvisoInicio(); });
 $('#al-mas').addEventListener('click', () => { E.alarma.dias = Math.min(30, E.alarma.dias + 1); guardar(); pintarAjusteAlarma(); pintarAvisoInicio(); });
@@ -1129,6 +1130,62 @@ function cerrarAlarma() { clearInterval(tAlarma); $('#alarma').hidden = true; }
 $('#alarma-ok').addEventListener('click', () => { if (alarmaAhora && alarmaAhora.ok) alarmaAhora.ok(); guardar(); cerrarAlarma(); });
 $('#alarma-mas').addEventListener('click', () => { if (alarmaAhora && alarmaAhora.mas) alarmaAhora.mas(); guardar(); cerrarAlarma(); });
 $('#alarma-ir').addEventListener('click', () => { if (alarmaAhora && alarmaAhora.ira) alarmaAhora.ira(); guardar(); cerrarAlarma(); ir(E.card && !E.enviada ? 'invitacion' : 'inicio'); });
+/* ---- Avisos con la app cerrada (Web Push): el servicio solo recibe la dirección de aviso del aparato y los INSTANTES; los textos se quedan aquí ---- */
+const VAPID_PUB = 'BLIegeUNp-ex9VKn_c-rppwkfvV7-SjDJtUbCRQWVYz9hklWRbvNchF3MPsaY9Dp_O2jm8W_M7K7ijEZg7wtQ5I';
+function horariosAlarmas() {
+  const ya = Date.now(), L = [];
+  if (E.alarma && E.alarma.on) {
+    const base = fechaDe(ultimaEnviada() || E.desde || hoyISO()), [hh, mm] = E.alarma.hora.split(':').map(Number);
+    for (let k = 0; k < 14; k++) {
+      const d = new Date(base); d.setDate(d.getDate() + E.alarma.dias + k); d.setHours(hh, mm, 0, 0);
+      const t = d.getTime(); if (t <= ya || isoDe(d) === E.alarmaVista) continue;
+      L.push({ t, titulo: 'Es hora de invitarle', texto: 'Llevas ' + plural(Math.round((t - base.getTime()) / 864e5), 'día', 'días') + ' sin enviar una invitación.' });
+    }
+  }
+  if (E.alarma2 && E.alarma2.on) (E.recib || []).forEach((r) => {
+    if (r.estado === 'liberada' || !r.hora || r.avisada) return;
+    const t = msCita(r) - E.alarma2.antes * 60000; if (t <= ya) return;
+    L.push({ t, titulo: 'Tu invitación', texto: cuandoCita(r) });
+  });
+  return L.sort((a, b) => a.t - b.t).slice(0, 60);
+}
+async function pushLista() {
+  if (enTuto || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return null;
+  try { return await navigator.serviceWorker.ready; } catch (_) { return null; }
+}
+async function sincronizarPush(ya) {
+  if (enTuto) return;
+  clearTimeout(window.__tPush);
+  const hacer = async () => {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    const reg = await pushLista(); if (!reg) return;
+    try {
+      const L = horariosAlarmas();
+      const c = await caches.open('jpd-alarmas'); await c.put('alarmas.json', new Response(JSON.stringify(L), { headers: { 'Content-Type': 'application/json' } }));
+      let s = await reg.pushManager.getSubscription();
+      if (!s && L.length) {
+        const k = Uint8Array.from(atob(VAPID_PUB.replace(/-/g, '+').replace(/_/g, '/')), (x) => x.charCodeAt(0));
+        s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: k });
+      }
+      if (!s) return;
+      const r = await fetch(SERVICIO + '/push/registrar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint: s.endpoint, ts: L.map((x) => x.t) }) });
+      window.__pushOk = r.ok; pintarPushNota();
+    } catch (_) { window.__pushOk = false; }
+  };
+  if (ya) return hacer();
+  window.__tPush = setTimeout(hacer, 1500);
+}
+function pintarPushNota() {
+  const n = $('#push-nota'), b = $('#push-activar'); if (!n) return;
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent), inst = window.navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+  b.hidden = true;
+  if (!('Notification' in window) || !('PushManager' in window)) n.textContent = ios && !inst ? 'En iPhone, para que suene con la app cerrada, primero instálala en la pantalla de inicio (Compartir → Agregar a pantalla de inicio) y ábrela desde ahí.' : 'Este aparato no permite avisos con la app cerrada; sonará cuando la abras.';
+  else if (Notification.permission === 'granted') n.textContent = 'Avisos con la app cerrada: activados en este aparato. Cuando llegue la hora, te aparece el aviso con sonido; lo apagas deslizándolo.';
+  else if (Notification.permission === 'denied') n.textContent = 'Tienes los avisos bloqueados en este aparato. Para que suene con la app cerrada, actívalos en los ajustes del celular para esta aplicación.';
+  else { n.textContent = 'Para que la alarma suene aunque la app esté cerrada, activa los avisos.'; b.hidden = false; }
+}
+$('#push-activar').addEventListener('click', () => pedirPermiso());
+setTimeout(() => { pintarPushNota(); sincronizarPush(); }, 2500);
 setInterval(revisarAlarma, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) revisarAlarma(); });
 registrarUso();
